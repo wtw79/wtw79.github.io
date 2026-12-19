@@ -1310,8 +1310,7 @@
                 conversationId = event.conversation_id;
                 state.settings.agentConversationId = conversationId;
                 persistNow();
-                applyAgentUI();
-                showToast('Agent 对话已自动启动，请在右侧查看并继续。');
+                showToast('Agent 对话已启动，正在处理提交…');
               }
               if (event && event.event === 'error') {
                 errorMessage = event.message || 'Agent 执行出错';
@@ -1325,7 +1324,11 @@
     }
     state.agentRunning = false;
     updateBadges();
+    if (conversationId) {
+      try { await applyAgentUI(); } catch (_) {}
+    }
     if (errorMessage) showToast('Agent 自动处理提示：' + errorMessage);
+    else if (conversationId) showToast('Agent 已完成本轮处理，可在右侧对话继续。');
   }
 
   async function startAgentForSubmission(submissionId, target) {
