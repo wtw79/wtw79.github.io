@@ -242,6 +242,12 @@
         add('note', line.replace(/^>\s?/, ''));
         continue;
       }
+      const noteLabel = line.match(/^【(?:批注|注释|设定|备注)】\s*(.*)$/);
+      if (noteLabel) {
+        flushAction();
+        add('note', noteLabel[1]);
+        continue;
+      }
       if (/^【.+】$/.test(line)) {
         flushAction();
         add('note', line.replace(/^【|】$/g, ''));
