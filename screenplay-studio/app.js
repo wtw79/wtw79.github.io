@@ -697,6 +697,9 @@
         state.remoteUpdateAvailable = false;
         updateBadges();
       }
+      if (meta && (!cache || (state.docs.find((d) => d.id === docId) || {}).signature !== cache.signature)) {
+        pollKnowledgeBase(false, false);
+      }
     }
   }
 
@@ -714,8 +717,10 @@
       return;
     }
     state.pollBusy = true;
-    state.kbState = 'polling';
-    renderKbStatus();
+    if (manual || !state.lastPollAt) {
+      state.kbState = 'polling';
+      renderKbStatus();
+    }
     try {
       const docs = await fetchDocsList();
       state.docs = docs;
@@ -853,7 +858,8 @@
     el.localNote.appendChild(span);
     const link = document.createElement('a');
     link.className = 'link-btn';
-    link.href = 'https://cloud.dify.ai/datasets/4d690acb-7e2e-4c35-8f16-4a6b8b4bb256/documents';
+    const dsId = String(state.settings.datasetId || '').trim();
+    link.href = dsId ? ('https://cloud.dify.ai/datasets/' + encodeURIComponent(dsId) + '/documents') : 'https://cloud.dify.ai/datasets';
     link.target = '_blank';
     link.rel = 'noopener';
     link.textContent = '打开 Dify 剧本库';
@@ -875,7 +881,17 @@
     }
     el.docBadge.textContent = badge;
     el.docBadge.classList.toggle('saving', badge === '本地修改未提交' || badge === '知识库有更新');
-    el.loadRemoteBtn.classList.toggle('hidden', !(isKbActive() && state.remoteUpdateAvailable));
+    const kbDraft = isKbActive() ? state.drafts[state.activeKey] : null;
+    const localProject = !isKbActive() ? activeLocalProject() : null;
+    if (localProject) {
+      el.loadRemoteBtn.classList.remove('hidden');
+      el.loadRemoteBtn.textContent = '删除本地草稿';
+    } else if (isKbActive() && (state.remoteUpdateAvailable || (kbDraft && kbDraft.dirty && !kbDraft.submitted))) {
+      el.loadRemoteBtn.classList.remove('hidden');
+      el.loadRemoteBtn.textContent = state.remoteUpdateAvailable ? '载入知识库最新' : '放弃本地修改';
+    } else {
+      el.loadRemoteBtn.classList.add('hidden');
+    }
     el.submitBtn.disabled = !state.activeKey;
     el.refreshBtn.disabled = false;
     el.fountainBtn.disabled = !state.activeKey;
@@ -955,7 +971,7 @@
       body.textContent = block.text || '';
       body.addEventListener('focus', () => setActiveBlock(block.id));
       body.addEventListener('input', () => {
-        block.text = body.textContent || '';
+        block.text = (body.innerText || body.textContent || '').replace(/\u00a0/g, ' ');
         markActiveEdited();
       });
 
@@ -1227,7 +1243,25 @@
   }
 
   async function loadRemoteLatest() {
-    if (!isKbActive()) return;
+    if (!isKbActive()) {
+      const project = activeLocalProject();
+      if (!project) return;
+      if (!window.confirm('确定删除本地草稿「' + normalizeTitle(project.title) + '」吗？此操作不可撤销。')) return;
+      state.localProjects = state.localProjects.filter((p) => p.id !== project.id);
+      if (state.docs.length) {
+        state.activeKey = kbKey(state.docs[0].id);
+      } else if (state.localProjects.length) {
+        state.activeKey = localKey(state.localProjects[0].id);
+      } else {
+        state.activeKey = null;
+      }
+      initialStateForActive();
+      renderAll();
+      persistNow();
+      showToast('已删除本地草稿');
+      if (isKbActive()) pollKnowledgeBase(false, false);
+      return;
+    }
     const docId = keyDocId(state.activeKey);
     const meta = state.docs.find((d) => d.id === docId);
     if (!meta) { showToast('知识库中未找到当前文档'); return; }
@@ -1398,8 +1432,10 @@
       }
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) pollKnowledgeBase(false, false);
+      if (document.hidden) persistNow();
+      else pollKnowledgeBase(false, false);
     });
+    window.addEventListener('beforeunload', () => persistNow());
   }
 
   async function init() {
