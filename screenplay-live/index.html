@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>剧本现场 · 当前项目剧本</title>
-<!-- 公开演示版：按用户要求内嵌 Knowledge API Key，任何访客都可以编辑/新建/删除项目并查看实时剧本；演示结束后请轮换 Key。 -->
+<!-- 公开演示版：内嵌 Knowledge API Key；页面会把编辑、切换、新建、删除等操作写入 __页面活动__，供 Agent 读取。演示结束后请轮换 Key。 -->
 <style>
   :root {
     --shell: #12110f;
@@ -404,7 +404,8 @@
     pollMs: 5000,
     chatEmbedUrl: 'https://udify.app/agent/9mMESbY7SLLR50IJ',
     snapshotUrl: './script.txt',
-    stateDocName: '__页面状态__'
+    stateDocName: '__页面状态__',
+    activityDocName: '__页面活动__'
   };
 
   const STORAGE_KEYS = {
@@ -469,6 +470,9 @@
     allDocs: [],
     scripts: [],
     stateDoc: null,
+    activityDoc: null,
+    activityLog: [],
+    activitySignature: '',
     selectedId: null,
     selectedName: '',
     pointerId: null,
@@ -587,6 +591,16 @@
   }
   function findStateDoc(docs) {
     const list = docs.filter(isStateDoc).sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0));
+    return list[0] || null;
+  }
+  function isActivityDoc(doc) {
+    return normalizeName(doc && doc.name).startsWith(CONFIG.activityDocName);
+  }
+  function isSystemDoc(doc) {
+    return isStateDoc(doc) || isActivityDoc(doc);
+  }
+  function findActivityDoc(docs) {
+    const list = docs.filter(isActivityDoc).sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0));
     return list[0] || null;
   }
   function sortNewest(docs) {
@@ -814,6 +828,82 @@
     return true;
   }
 
+  function summarizeChange(before, after) {
+    const a = String(before || '').split('\n');
+    const b = String(after || '').split('\n');
+    let start = 0;
+    while (start < Math.min(a.length, b.length) && a[start] === b[start]) start++;
+    let endA = a.length - 1;
+    let endB = b.length - 1;
+    while (endA >= start && endB >= start && a[endA] === b[endB]) {
+      endA--;
+      endB--;
+    }
+    const removed = a.slice(start, endA + 1);
+    const added = b.slice(start, endB + 1);
+    return {
+      added_lines: added.length,
+      removed_lines: removed.length,
+      changed_lines: Math.max(added.length, removed.length),
+      chars_before: String(before || '').replace(/\s/g, '').length,
+      chars_after: String(after || '').replace(/\s/g, '').length,
+      before_preview: removed.join(' / ').slice(0, 120),
+      after_preview: added.join(' / ').slice(0, 120)
+    };
+  }
+
+  async function writeActivityLog() {
+    if (!hasLiveKey()) return false;
+    const ds = encodeURIComponent(CONFIG.datasetId);
+    const text = JSON.stringify(state.activityLog.slice(0, 30));
+    const body = {
+      name: CONFIG.activityDocName,
+      text: text,
+      doc_form: 'text_model',
+      process_rule: { mode: 'automatic' }
+    };
+    let activityDoc = state.activityDoc;
+    if (!activityDoc) {
+      const all = await listAllDocuments();
+      activityDoc = findActivityDoc(all);
+      state.activityDoc = activityDoc;
+    }
+    if (activityDoc) {
+      await apiRequest('/datasets/' + ds + '/documents/' + encodeURIComponent(activityDoc.id) + '/update-by-text', {
+        method: 'POST',
+        body: body
+      });
+    } else {
+      await apiRequest('/datasets/' + ds + '/document/create-by-text', {
+        method: 'POST',
+        body: Object.assign({ indexing_technique: 'high_quality' }, body)
+      });
+    }
+    try {
+      const all = await listAllDocuments();
+      const activityDocNow = findActivityDoc(all);
+      if (activityDocNow) {
+        state.activityDoc = activityDocNow;
+        state.activitySignature = docSignature(activityDocNow);
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  async function logUserAction(type, label, extra) {
+    if (!hasLiveKey()) return;
+    const event = Object.assign({
+      time: new Date().toISOString(),
+      type: type,
+      label: label || type,
+      project_id: state.selectedId || '',
+      project_name: state.selectedName || ''
+    }, extra || {});
+    state.activityLog.unshift(event);
+    state.activityLog = state.activityLog.slice(0, 30);
+    try { await writeActivityLog(); } catch (_) {}
+  }
+
   async function loadSnapshot() {
     state.mode = 'snapshot';
     state.editing = false;
@@ -930,8 +1020,25 @@
       state.allDocs = all;
       const stateDoc = findStateDoc(all);
       state.stateDoc = stateDoc;
-      const scripts = all.filter((d) => !isStateDoc(d));
+      const activityDoc = findActivityDoc(all);
+      state.activityDoc = activityDoc;
+      const scripts = all.filter((d) => !isSystemDoc(d));
       state.scripts = scripts;
+
+      if (activityDoc) {
+        const activitySig = docSignature(activityDoc);
+        if (activitySig !== state.activitySignature) {
+          try {
+            const rawActivity = await fetchDocumentText(activityDoc.id);
+            const parsedActivity = JSON.parse(rawActivity);
+            state.activityLog = Array.isArray(parsedActivity) ? parsedActivity : [];
+            state.activitySignature = activitySig;
+          } catch (_) {}
+        }
+      } else {
+        state.activityLog = [];
+        state.activitySignature = 'none';
+      }
 
       if (stateDoc) {
         const pointer = pointerFromStateDoc(stateDoc);
@@ -944,6 +1051,7 @@
       if (state.pointerId) selected = scripts.find((d) => d.id === state.pointerId) || null;
       if (!selected) selected = chooseDocument(scripts);
 
+      const previousSelectedId = state.selectedId;
       const switched = !selected || selected.id !== state.selectedId;
       if (selected) {
         state.selectedId = selected.id;
@@ -951,6 +1059,12 @@
       } else {
         state.selectedId = null;
         state.selectedName = '';
+      }
+      if (state.initialized && selected && previousSelectedId && selected.id !== previousSelectedId) {
+        logUserAction('external_switch', '页面项目被智能体或其他端切换', {
+          project_id: selected.id,
+          project_name: selected.name || ''
+        }).catch(() => {});
       }
       renderDocOptions(scripts, state.selectedId);
 
@@ -1071,6 +1185,8 @@
     }
     const selected = state.scripts.find((d) => d.id === state.selectedId);
     const name = (selected && selected.name) || state.selectedName || '未命名项目';
+    const projectId = state.selectedId;
+    const beforeContent = state.content;
     state.saving = true;
     el.saveEditBtn.disabled = true;
     el.saveEditBtn.textContent = '保存中...';
@@ -1097,6 +1213,10 @@
       notify('已保存到知识库，编剧智能体可读取最新内容');
       state.lastFetchErrorAt = 0;
       syncEditControls();
+      await logUserAction('edit_script', '编辑并保存剧本', Object.assign({
+        project_id: projectId,
+        project_name: name
+      }, summarizeChange(beforeContent, content)));
       refresh(true);
     } catch (err) {
       notify('保存失败：' + (err && err.message ? err.message : String(err)));
@@ -1158,6 +1278,7 @@
         el.readerScroll.scrollTop = 0;
         updateProgress();
         try { await writePageState(newId, title); } catch (_) { notify('项目已创建，但页面状态同步失败'); }
+        await logUserAction('create_project', '新建项目', { project_id: newId, project_name: title });
         notify('项目已创建并切换为当前项目');
         await refresh(true);
       } else {
@@ -1206,6 +1327,7 @@
       state.pointerId = next ? next.id : null;
       closeDeleteModal();
       try { await writePageState(next ? next.id : '', next ? next.name : ''); } catch (_) {}
+      await logUserAction('delete_project', '删除项目', { project_id: targetId, project_name: targetName });
       notify('已删除项目：' + targetName);
       await refresh(true);
     } catch (err) {
@@ -1313,6 +1435,10 @@
     } catch (err) {
       notify('页面状态同步失败：' + (err && err.message ? err.message : String(err)));
     }
+    await logUserAction('switch_project', '在页面切换项目', {
+      project_id: id,
+      project_name: state.selectedName
+    });
     refresh(true);
   });
 
@@ -1337,6 +1463,10 @@
     try {
       await writePageState(target.id, target.name || '');
     } catch (_) {}
+    await logUserAction('auto_locate', '使用自动定位切换项目', {
+      project_id: target.id,
+      project_name: target.name || ''
+    });
     refresh(true);
   });
 
