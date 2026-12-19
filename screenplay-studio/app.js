@@ -16,7 +16,9 @@
     datasetId: '4d690acb-7e2e-4c35-8f16-4a6b8b4bb256',
     apiKey: 'dataset-VZ94mX8X4tJ4EmWDJE2pUpup',
     submitWebhookUrl: '',
-    agentUrl: ''
+    agentUrl: '',
+    endUserId: '',
+    agentConversationId: ''
   }, window.SCREENPLAY_CONFIG || {});
 
   const $ = (id) => document.getElementById(id);
@@ -87,6 +89,7 @@
     localDirty: false,
     localSubmitted: false,
     remoteUpdateAvailable: false,
+    agentRunning: false,
     undoStack: [],
     redoStack: [],
     pollTimer: null,
@@ -841,13 +844,21 @@
     if (!state.activeKey) {
       text = '还没有选中剧本。请等待知识库读取，或点击左侧「新建本地草稿」。';
     } else if (!isKbActive()) {
-      text = '当前是本地草稿，只保存在当前浏览器，不会写回知识库。编辑后可点击「提交给 Agent」，由 Agent 与你交互并决定是否写入知识库。';
+      if (state.localSubmitted && state.agentRunning) {
+        text = '已提交给 Agent，Agent 对话已启动并正在处理；请在右侧查看对话并继续。';
+      } else if (state.localSubmitted) {
+        text = '已提交给 Agent，等待处理；请在右侧对话中查看自动启动的会话，处理完成后知识库会出现新文档。';
+      } else {
+        text = '当前是本地草稿，只保存在当前浏览器，不会写回知识库。编辑后可点击「提交给 Agent」，由 Agent 与你交互并决定是否写入知识库。';
+      }
     } else {
       const draft = state.drafts[state.activeKey];
       if (state.remoteUpdateAvailable) {
         text = '知识库已有新版本，但你有未提交的本地修改，本页没有覆盖你的内容。可点击「载入知识库最新」放弃本地修改，或先提交给 Agent。';
       } else if (draft && draft.submitted) {
-        text = '已提交给 Agent，等待你在右侧对话中继续；Agent 更新知识库后，本页下一次轮询会自动刷新。';
+        text = state.agentRunning
+          ? '已提交给 Agent，Agent 对话已自动启动并正在处理；请在右侧查看对话，处理完成后本页会轮询刷新知识库新版本。'
+          : '已提交给 Agent，等待你在右侧对话中继续；Agent 更新知识库后，本页下一次轮询会自动刷新。';
       } else if (draft && draft.dirty) {
         text = '本地修改只保存在当前浏览器，未写回知识库。点击「提交给 Agent」把当前 Fountain 稿与指令写入提交箱，本页不会直接修改知识库。';
       } else {
@@ -1205,11 +1216,164 @@
       updateBadges();
       renderProjectList();
       closeSubmitModal();
-      showToast('已写入提交箱，请在右侧与 Agent 对话继续；Agent 更新知识库后本页会自动刷新');
+      if (!state.settings.agentUrl) {
+        showToast('已写入提交箱；请先在连接设置填写 Agent iframe 地址，再在右侧对话中说「处理我刚提交的稿子」');
+        return;
+      }
+      state.agentRunning = true;
+      updateBadges();
+      showToast('已写入提交箱，正在通知 Agent 启动对话…');
+      startAgentForSubmission(submissionId, target).then((result) => {
+        if (!result.ok) {
+          state.agentRunning = false;
+          updateBadges();
+          showToast('已写入提交箱，但自动启动 Agent 对话失败：' + result.message + '；请在右侧手动继续。');
+        } else {
+          showToast('Agent 对话已启动，请在右侧查看并继续。');
+        }
+      }).catch((err) => {
+        state.agentRunning = false;
+        updateBadges();
+        showToast('已写入提交箱，但自动启动 Agent 对话失败：' + (err && err.message ? err.message : String(err)) + '；请在右侧手动继续。');
+      });
     } catch (err) {
       showToast('提交失败：' + (err && err.message ? err.message : String(err)));
     } finally {
       el.submitConfirm.disabled = false;
+    }
+  }
+
+  function parseAgentApp(raw) {
+    try {
+      const u = new URL(String(raw || '').trim());
+      const parts = u.pathname.split('/').filter(Boolean);
+      if (!parts.length) return null;
+      const appCode = parts[parts.length - 1];
+      if (!appCode) return null;
+      return { origin: u.origin, apiBase: u.origin + '/api', appCode: appCode };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function encodeSysVar(value) {
+    if (typeof CompressionStream === 'undefined') return '';
+    const cs = new CompressionStream('gzip');
+    const writer = cs.writable.getWriter();
+    writer.write(new TextEncoder().encode(String(value)));
+    writer.close();
+    const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < compressed.length; i++) binary += String.fromCharCode(compressed[i]);
+    return btoa(binary);
+  }
+
+  async function buildAgentFrameUrl(raw) {
+    const u = new URL(String(raw || '').trim());
+    u.searchParams.delete('sys.user_id');
+    u.searchParams.delete('sys.conversation_id');
+    if (state.settings.endUserId) {
+      const encodedUser = await encodeSysVar(state.settings.endUserId);
+      if (encodedUser) u.searchParams.set('sys.user_id', encodedUser);
+    }
+    if (state.settings.agentConversationId) {
+      const encodedConv = await encodeSysVar(state.settings.agentConversationId);
+      if (encodedConv) u.searchParams.set('sys.conversation_id', encodedConv);
+    }
+    return u.toString();
+  }
+
+  async function consumeAgentStream(res) {
+    let conversationId = '';
+    let errorMessage = '';
+    try {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let index;
+        while ((index = buffer.indexOf('\n\n')) >= 0) {
+          const chunk = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const lines = chunk.split('\n');
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            if (!data || data === '[DONE]') continue;
+            try {
+              const event = JSON.parse(data);
+              if (!conversationId && event && event.conversation_id) {
+                conversationId = event.conversation_id;
+                state.settings.agentConversationId = conversationId;
+                persistNow();
+                applyAgentUI();
+                showToast('Agent 对话已自动启动，请在右侧查看并继续。');
+              }
+              if (event && event.event === 'error') {
+                errorMessage = event.message || 'Agent 执行出错';
+              }
+            } catch (_) { /* ignore malformed chunk */ }
+          }
+        }
+      }
+    } catch (err) {
+      errorMessage = err && err.message ? err.message : String(err);
+    }
+    state.agentRunning = false;
+    updateBadges();
+    if (errorMessage) showToast('Agent 自动处理提示：' + errorMessage);
+  }
+
+  async function startAgentForSubmission(submissionId, target) {
+    const app = parseAgentApp(state.settings.agentUrl);
+    if (!app) return { ok: false, message: '未配置或无法解析 Agent WebApp 地址' };
+    if (!state.settings.endUserId) state.settings.endUserId = newId('web');
+    const endUserId = state.settings.endUserId;
+    try {
+      const passRes = await fetch(app.apiBase + '/passport?user_id=' + encodeURIComponent(endUserId), {
+        headers: { 'X-App-Code': app.appCode },
+        cache: 'no-store'
+      });
+      if (!passRes.ok) {
+        let detail = '';
+        try { detail = (await passRes.json()).message || ''; } catch (_) {}
+        return { ok: false, message: '获取 Agent 访问凭证失败 HTTP ' + passRes.status + (detail ? '：' + detail : '') };
+      }
+      const passData = await passRes.json();
+      const passport = passData && passData.access_token;
+      if (!passport) return { ok: false, message: 'Agent WebApp 未返回访问凭证' };
+      const targetLabel = target && (target.doc_title || target.title) ? (target.doc_title || target.title) : '未指定目标';
+      const query = '我刚在静态剧本页提交了一版剧本文稿（提交编号：' + submissionId + '，目标：' + targetLabel + '）。请先读取知识库文档 __提交给Agent__，按其中的 instruction 与 FOUNTAIN 内容开始处理；需要我确认时直接在对话里问我，确认后再用 kb_write 更新目标剧本。';
+      const res = await fetch(app.apiBase + '/chat-messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Code': app.appCode,
+          'X-App-Passport': passport
+        },
+        body: JSON.stringify({
+          inputs: {},
+          query: query,
+          response_mode: 'streaming',
+          conversation_id: '',
+          user: endUserId
+        })
+      });
+      if (!res.ok) {
+        let detail = '';
+        try { detail = (await res.json()).message || ''; } catch (_) {}
+        return { ok: false, message: '启动 Agent 对话失败 HTTP ' + res.status + (detail ? '：' + detail : '') };
+      }
+      state.agentRunning = true;
+      updateBadges();
+      consumeAgentStream(res);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, message: err && err.message ? err.message : String(err) };
     }
   }
 
@@ -1296,7 +1460,7 @@
     setTimeout(() => el.settingApiBase.focus(), 40);
   }
   function closeSettingsModal() { el.settingsModal.classList.add('hidden'); }
-  function saveSettingsModal() {
+  async function saveSettingsModal() {
     const apiBase = el.settingApiBase.value.trim().replace(/\/+$/, '');
     const datasetId = el.settingDatasetId.value.trim();
     const apiKey = el.settingApiKey.value.trim();
@@ -1308,11 +1472,14 @@
     if (webhook && !/^https?:\/\//i.test(webhook)) { showToast('Webhook 地址必须以 http(s):// 开头'); return; }
     if (agent && !/^https?:\/\//i.test(agent)) { showToast('Agent iframe 地址必须以 http(s):// 开头'); return; }
     const changedKb = apiBase !== state.settings.apiBase || datasetId !== state.settings.datasetId || apiKey !== state.settings.apiKey;
+    const changedAgent = agent !== state.settings.agentUrl;
     state.settings.apiBase = apiBase;
     state.settings.datasetId = datasetId;
     state.settings.apiKey = apiKey;
     state.settings.submitWebhookUrl = webhook;
     state.settings.agentUrl = agent;
+    if (changedAgent) state.settings.agentConversationId = '';
+    if (!state.settings.endUserId) state.settings.endUserId = newId('web');
     if (changedKb) {
       state.docs = [];
       state.remote = {};
@@ -1321,7 +1488,7 @@
       state.activeKey = null;
     }
     persistNow();
-    applyAgentUI();
+    await applyAgentUI();
     closeSettingsModal();
     showToast('设置已保存');
     pollKnowledgeBase(true, true);
@@ -1332,10 +1499,12 @@
     updateBadges();
   }
 
-  function applyAgentUI() {
+  async function applyAgentUI() {
     const url = String(state.settings.agentUrl || '').trim();
     if (url) {
-      el.agentFrame.src = url;
+      let frameUrl = url;
+      try { frameUrl = await buildAgentFrameUrl(url); } catch (_) { frameUrl = url; }
+      if (el.agentFrame.src !== frameUrl) el.agentFrame.src = frameUrl;
       el.agentFrame.classList.remove('hidden');
       el.agentSetup.classList.add('hidden');
       el.agentConfigured.classList.remove('hidden');
@@ -1347,12 +1516,16 @@
       el.agentConfigured.classList.add('hidden');
     }
   }
-  function saveAgentInline() {
+  async function saveAgentInline() {
     const url = el.agentUrlInput.value.trim();
     if (url && !/^https?:\/\//i.test(url)) { showToast('请输入以 http(s):// 开头的 Agent 地址'); return; }
+    if (url !== state.settings.agentUrl) {
+      state.settings.agentConversationId = '';
+    }
     state.settings.agentUrl = url;
+    if (!state.settings.endUserId) state.settings.endUserId = newId('web');
     persistNow();
-    applyAgentUI();
+    await applyAgentUI();
     showToast(url ? '已加载 Agent 对话' : '已清除 Agent 地址');
   }
 
@@ -1440,7 +1613,10 @@
 
   async function init() {
     loadWorkspace();
-    applyAgentUI();
+    if (!state.settings.endUserId) state.settings.endUserId = newId('web');
+    if (!state.settings.agentConversationId) state.settings.agentConversationId = '';
+    persistNow();
+    await applyAgentUI();
     initialStateForActive();
     bindEvents();
     renderEditor();
