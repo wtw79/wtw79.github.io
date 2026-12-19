@@ -1417,6 +1417,9 @@
     });
     el.newNoteModal.addEventListener('click', (event) => { if (event.target === el.newNoteModal) closeNewNoteModal(); });
 
+    el.syncBadge.title = '点击立即刷新 notebook.json';
+    el.syncBadge.style.cursor = 'pointer';
+    el.syncBadge.addEventListener('click', () => { loadRemote(false); });
     el.setupBtn.addEventListener('click', openSetupModal);
     el.setupCancel.addEventListener('click', closeSetupModal);
     el.setupSave.addEventListener('click', saveSetupModal);
