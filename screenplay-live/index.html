@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>剧本现场 · 当前项目剧本</title>
-<!-- 公开部署版：页面不含 Knowledge API Key；默认读取同目录 script.txt 快照，点击「连接知识库」后可在当前浏览器输入 Key 开启实时同步。 -->
+<!-- 公开演示版：按用户要求内嵌 Knowledge API Key，任何访客都可以查看实时剧本；演示结束后请轮换 Key。 -->
 <style>
   :root {
     --shell: #12110f;
@@ -345,7 +345,7 @@
   const CONFIG = {
     apiBase: 'https://api.dify.ai/v1',
     datasetId: '4d690acb-7e2e-4c35-8f16-4a6b8b4bb256',
-    knowledgeApiKey: '',
+    knowledgeApiKey: 'dataset-VZ94mX8X4tJ4EmWDJE2pUpup',
     preferredTitle: '当前项目剧本',
     pollMs: 5000,
     chatEmbedUrl: 'https://udify.app/agent/9mMESbY7SLLR50IJ',
@@ -819,12 +819,17 @@
     } catch (err) {
       el.loadingState.classList.add('hidden');
       const errMsg = err && err.message ? err.message : String(err);
-      const errHint = /401|403/.test(errMsg) ? '；请点击「更换 Key」检查 Knowledge API Key' : '';
+      const errHint = /401|403/.test(errMsg) ? '；请检查 Knowledge API Key' : '';
+      if (!state.content) {
+        try { await loadSnapshot(); } catch (_) {}
+      }
       el.errorBanner.textContent = '同步失败：' + errMsg + errHint;
       el.errorBanner.classList.remove('hidden');
       if (!state.content) {
         el.emptyState.classList.add('hidden');
         el.scriptContent.classList.add('hidden');
+      } else {
+        el.scriptContent.classList.remove('hidden');
       }
       state.lastFetchErrorAt = Date.now();
       setSyncState('error', '同步失败');
