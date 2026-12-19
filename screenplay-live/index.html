@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剧本现场 · 当前项目剧本</title>
+<!-- 公开部署版：页面不含 Knowledge API Key；默认读取同目录 script.txt 快照，点击「连接知识库」后可在当前浏览器输入 Key 开启实时同步。 -->
+<style>
+  :root {
+    --shell: #12110f;
+    --panel: #1b1a17;
+    --panel-line: #2d2a24;
+    --ink: #221e17;
+    --paper: #f8f2e5;
+    --paper-deep: #efe6d3;
+    --muted: #a79f91;
+    --muted-dark: #75684f;
+    --accent: #d9a441;
+    --accent-soft: #f0c674;
+    --green: #4ade80;
+    --red: #f87171;
+    --blue: #93c5fd;
+    --script-size: 18px;
+    --serif: Georgia, "Noto Serif SC", "Songti SC", "SimSun", "STSong", serif;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--shell); color: #eee8dc; font-family: var(--sans); }
+  body { overflow: hidden; }
+  button, input, select { font-family: inherit; }
+  .hidden { display: none !important; }
+
+  .app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  .topbar {
+    flex: 0 0 auto;
+    min-height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 12px 22px;
+    background: linear-gradient(180deg, #1d1b17, #171613);
+    border-bottom: 1px solid var(--panel-line);
+    z-index: 5;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    width: 40px; height: 40px; border-radius: 11px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    font-family: var(--serif); font-size: 21px; font-weight: 700; color: #201607;
+    background: linear-gradient(135deg, var(--accent-soft), #b47b1b);
+    box-shadow: 0 8px 22px rgba(217, 164, 65, .22), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .brand-title { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 700; letter-spacing: .03em; white-space: nowrap; }
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10px; font-weight: 700; letter-spacing: .09em;
+    color: #9ee7b4; background: rgba(74, 222, 128, .09);
+    border: 1px solid rgba(74, 222, 128, .22);
+    padding: 2px 7px; border-radius: 999px;
+  }
+  .live-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .brand-sub { margin-top: 2px; color: #8f8778; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .doc-control { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .doc-control label { color: #8f8778; font-size: 11.5px; white-space: nowrap; }
+  select#docSelect {
+    max-width: 230px; height: 34px; padding: 0 28px 0 10px;
+    color: #eee8dc; background: #24221d; border: 1px solid #3a352c; border-radius: 8px;
+    font-size: 12.5px; outline: none; cursor: pointer;
+  }
+  select#docSelect:focus { border-color: #8c682a; }
+  .btn {
+    height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer; font-size: 12.5px; color: #e6dfd1; background: #24221d;
+    text-decoration: none; transition: background .15s, border-color .15s, transform .1s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #2d2a23; border-color: #464036; }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { background: transparent; border-color: #353129; color: #c9c1b3; }
+  .btn.ghost:hover { background: #24221d; }
+  .btn.icon { width: 36px; padding: 0; font-weight: 700; letter-spacing: .02em; }
+  .btn.small { height: 28px; padding: 0 10px; font-size: 11.5px; }
+  .btn.primary { background: linear-gradient(135deg, #e0ad4d, #b47b1b); color: #201607; font-weight: 700; border-color: transparent; }
+  .btn.primary:hover { background: linear-gradient(135deg, #edbd62, #c88c25); border-color: transparent; }
+  .btn.disabled { opacity: .35; pointer-events: none; }
+  .divider { width: 1px; height: 22px; background: #322e27; margin: 0 2px; }
+
+  .sync-state { display: inline-flex; align-items: center; gap: 7px; padding: 0 4px 0 6px; color: #9d9586; font-size: 11.5px; white-space: nowrap; }
+  .sync-state .dot { width: 7px; height: 7px; border-radius: 50%; background: #777; }
+  .sync-state.ok .dot { background: var(--green); box-shadow: 0 0 8px rgba(74, 222, 128, .7); }
+  .sync-state.error { color: #ffb0b0; }
+  .sync-state.error .dot { background: var(--red); box-shadow: 0 0 8px rgba(248, 113, 113, .65); }
+  .sync-state.wait .dot { background: var(--accent); box-shadow: 0 0 8px rgba(217, 164, 65, .55); }
+
+  .workspace { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
+
+  .reader { position: relative; min-width: 0; min-height: 0; background: radial-gradient(1100px 520px at 30% -10%, #2a241a 0%, #181613 62%, #131210 100%); }
+  .progress-track { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,.035); z-index: 4; }
+  .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #a87721, var(--accent-soft)); transition: width .12s linear; }
+  .reader-scroll { height: 100%; overflow-y: auto; padding: 30px 28px 76px; scrollbar-color: #4b4235 transparent; scrollbar-width: thin; }
+  .reader-scroll::-webkit-scrollbar { width: 9px; }
+  .reader-scroll::-webkit-scrollbar-thumb { background: #40382d; border-radius: 8px; border: 2px solid #171614; }
+
+  .paper {
+    position: relative; max-width: 900px; min-height: calc(100% - 16px); margin: 0 auto;
+    padding: 52px 62px 38px; border-radius: 7px;
+    background:
+      radial-gradient(900px 300px at 10% 0%, rgba(255,255,255,.68), transparent 60%),
+      linear-gradient(180deg, #fbf6ea 0%, #f7efdf 55%, #f2e8d5 100%);
+    color: var(--ink);
+    box-shadow: 0 28px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.05);
+    display: flex; flex-direction: column;
+    transition: box-shadow .45s ease;
+  }
+  .paper.flash { box-shadow: 0 0 0 2px rgba(217,164,65,.8), 0 28px 80px rgba(0,0,0,.5); }
+  .paper::after {
+    content: ""; pointer-events: none; position: absolute; inset: 0; border-radius: inherit; opacity: .28;
+    background-image: radial-gradient(rgba(90,70,40,.11) .6px, transparent .7px);
+    background-size: 5px 5px; mix-blend-mode: multiply;
+  }
+  .paper > * { position: relative; z-index: 1; }
+
+  .paper-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+  .eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .24em; color: #9b7733; margin-bottom: 8px; }
+  #docTitle { margin: 0; font-family: var(--serif); font-size: clamp(24px, 3vw, 32px); line-height: 1.25; color: #211c15; letter-spacing: .02em; word-break: break-word; }
+  .meta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: 0 0 auto; font-size: 12px; color: var(--muted-dark); }
+  .status-pill { padding: 4px 10px; border-radius: 999px; background: #ede2ca; color: #6e511c; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .status-pill.indexing { background: #fbe8be; color: #8a5300; }
+  .status-pill.available { background: #dfeeda; color: #2e6638; }
+  .status-pill.error { background: #f9dddd; color: #9d2929; }
+  .rule { height: 1px; background: linear-gradient(90deg, #b6975b, rgba(182,151,91,.15) 65%, transparent); margin: 22px 0 26px; flex: 0 0 auto; }
+
+  .banner.error { background: #fbe4e4; border: 1px solid #efb5b5; color: #8f2222; border-radius: 8px; padding: 10px 14px; font-size: 13px; line-height: 1.6; margin-bottom: 18px; }
+  .state-card { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 64px 20px; color: #7d6f57; min-height: 360px; }
+  .state-card h2 { margin: 16px 0 8px; font-family: var(--serif); font-size: 24px; color: #3d3323; }
+  .state-card p { margin: 6px 0; font-size: 14px; line-height: 1.7; }
+  .state-card .hint { color: #96866c; font-size: 12px; }
+  .empty-icon, .setup-icon {
+    width: 66px; height: 66px; border-radius: 18px; display: grid; place-items: center;
+    font-family: var(--serif); font-size: 28px; font-weight: 700;
+    color: #7a581e; background: rgba(217,164,65,.16); border: 1px solid rgba(154,114,44,.25);
+  }
+  .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(126,101,60,.2); border-top-color: #9b7733; animation: spin .9s linear infinite; margin-bottom: 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .prompt-chip {
+    margin: 12px 0 8px; padding: 12px 18px; max-width: 100%;
+    border: 1px dashed #b49457; border-radius: 10px; background: #fff9eb; color: #5c4215;
+    font-size: 13.5px; line-height: 1.65; cursor: pointer; transition: background .15s, transform .1s;
+  }
+  .prompt-chip:hover { background: #fff3d8; transform: translateY(-1px); }
+
+  .script-content { flex: 1; font-family: var(--serif); font-size: var(--script-size); line-height: 1.92; color: #27221a; word-break: break-word; }
+  .script-line { min-height: 1.92em; white-space: pre-wrap; }
+  .script-line.blank { min-height: .86em; }
+  .script-line.scene-heading { font-weight: 700; letter-spacing: .045em; margin-top: .95em; margin-bottom: .2em; color: #19150f; }
+  .script-line.scene-heading:first-child { margin-top: 0; }
+  .script-line.script-title { font-size: 1.58em; line-height: 1.42; font-weight: 700; margin: 0 0 .35em; color: #1f1a12; }
+  .script-line.bullet-line { padding-left: 1.1em; color: #4b4132; }
+  .script-line.dialogue { padding-left: 2.1em; }
+  .script-line.dialogue .speaker { font-weight: 700; color: #805413; letter-spacing: .03em; }
+  .script-line.dialogue .speech { color: #2a241b; }
+  .paper-foot { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-top: 1px solid #e1d5bd; margin-top: 36px; padding-top: 14px; font-size: 11.5px; color: #938267; }
+
+  .chat-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #171614; border-left: 1px solid var(--panel-line); }
+  .chat-head { flex: 0 0 auto; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: #1b1a17; border-bottom: 1px solid var(--panel-line); }
+  .chat-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .chat-avatar { width: 36px; height: 36px; border-radius: 10px; flex: 0 0 auto; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #201607; background: linear-gradient(135deg, var(--accent-soft), #a97418); }
+  .chat-name { font-size: 14px; font-weight: 700; color: #f1ebdf; }
+  .chat-sub { margin-top: 2px; font-size: 11px; color: #8d8576; }
+  .chat-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .chat-body { position: relative; flex: 1; min-height: 0; background: #0f0e0d; }
+  .chat-frame { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
+  .chat-setup { height: 100%; overflow-y: auto; padding: 34px 26px; display: flex; flex-direction: column; justify-content: center; color: #d8d1c3; }
+  .chat-setup .setup-icon { margin-bottom: 18px; color: #e7bd6c; background: rgba(217,164,65,.1); border-color: rgba(217,164,65,.22); }
+  .chat-setup h3 { margin: 0 0 12px; font-size: 18px; color: #f2ecdf; }
+  .chat-setup ol { margin: 0 0 18px; padding-left: 20px; color: #aaa293; font-size: 13px; line-height: 1.9; }
+  .chat-setup input {
+    width: 100%; height: 40px; padding: 0 12px; border-radius: 9px;
+    background: #141310; border: 1px solid #3b352b; color: #efe8da; font-size: 12.5px; outline: none;
+  }
+  .chat-setup input:focus { border-color: #9c742b; box-shadow: 0 0 0 3px rgba(217,164,65,.12); }
+  .chat-setup .btn { margin-top: 10px; height: 38px; }
+  .hint { color: #81796b; font-size: 11.5px; line-height: 1.65; margin: 12px 0 0; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+    padding: 10px 18px; border-radius: 999px; background: #201e19; color: #f4efe5; border: 1px solid #413a2f;
+    font-size: 12.5px; box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 50; transition: opacity .22s ease, transform .22s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  select#docSelect:disabled { opacity: .65; cursor: not-allowed; }
+  .modal { position: fixed; inset: 0; z-index: 100; background: rgba(5, 5, 4, .68); display: flex; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(3px); }
+  .modal-card { width: min(460px, 100%); background: #1d1b17; border: 1px solid #3d372c; border-radius: 14px; padding: 24px; color: #eee8dc; box-shadow: 0 26px 80px rgba(0,0,0,.55); }
+  .modal-card h3 { margin: 0 0 8px; font-size: 18px; color: #f4eee2; }
+  .modal-card p { margin: 0 0 14px; font-size: 12.5px; line-height: 1.7; color: #9b9384; }
+  .modal-card input { width: 100%; height: 40px; padding: 0 12px; border-radius: 9px; background: #141310; border: 1px solid #3b352b; color: #efe8da; font-size: 12.5px; outline: none; }
+  .modal-card input:focus { border-color: #9c742b; box-shadow: 0 0 0 3px rgba(217,164,65,.12); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  @media (max-width: 1160px) {
+    .workspace { grid-template-columns: minmax(0, 1fr) 380px; }
+    .paper { padding: 42px 42px 32px; }
+    .brand-sub { display: none; }
+  }
+  @media (max-width: 900px) {
+    body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; overflow: visible; }
+    .topbar { align-items: flex-start; padding: 12px 14px; }
+    .toolbar { justify-content: flex-start; }
+    .doc-control { width: 100%; }
+    select#docSelect { flex: 1; max-width: none; }
+    .workspace { display: flex; flex-direction: column; }
+    .reader { height: 70vh; min-height: 480px; }
+    .chat-panel { height: 78vh; min-height: 560px; border-left: 0; border-top: 1px solid var(--panel-line); }
+    .paper { padding: 34px 26px 28px; }
+    .paper-head { flex-direction: column; gap: 12px; }
+    .meta { flex-direction: row; align-items: center; }
+    .divider { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">剧</div>
+      <div>
+        <div class="brand-title">剧本现场 <span class="live-badge"><span class="dot"></span>LIVE</span></div>
+        <div class="brand-sub">当前项目剧本 · 由编剧智能体工作流实时同步</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="doc-control">
+        <label for="docSelect">当前剧本</label>
+        <select id="docSelect" aria-label="选择剧本文档"></select>
+        <button id="autoBtn" class="btn ghost" title="自动跟随《当前项目剧本》">自动定位</button>
+      </div>
+      <div class="divider"></div>
+      <button id="fontDown" class="btn icon" title="减小字号" aria-label="减小字号">A-</button>
+      <button id="fontUp" class="btn icon" title="增大字号" aria-label="增大字号">A+</button>
+      <button id="refreshBtn" class="btn ghost" title="立即刷新">刷新</button>
+      <button id="keyBtn" class="btn ghost" title="输入知识库 Key 开启实时同步">连接知识库</button>
+      <div class="sync-state wait" id="syncState"><span class="dot"></span><span id="syncText">连接中</span></div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="reader" aria-label="剧本阅读区">
+      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="reader-scroll" id="readerScroll">
+        <div class="paper" id="paper">
+          <div class="paper-head">
+            <div>
+              <div class="eyebrow">CURRENT SCREENPLAY</div>
+              <h1 id="docTitle">当前项目剧本</h1>
+            </div>
+            <div class="meta">
+              <span class="status-pill" id="docStatus">等待同步</span>
+              <span id="docChars">0 字</span>
+            </div>
+          </div>
+          <div class="rule"></div>
+
+          <div id="errorBanner" class="banner error hidden" role="alert"></div>
+
+          <div id="loadingState" class="state-card">
+            <div class="spinner"></div>
+            <div>正在连接 Dify 知识库...</div>
+          </div>
+
+          <div id="emptyState" class="state-card hidden">
+            <div class="empty-icon">场</div>
+            <h2>还没有剧本文档</h2>
+            <p>在右侧对编剧智能体说：</p>
+            <button class="prompt-chip" id="copyPromptBtn" title="点击复制">
+              把当前剧本保存到知识库，文档标题为「当前项目剧本」
+            </button>
+            <p class="hint">工作流写入成功后，这里会自动显示最新剧本。</p>
+          </div>
+
+          <article id="scriptContent" class="script-content hidden" aria-live="polite"></article>
+
+          <div class="paper-foot">
+            <span>数据源：Dify 经典知识库「剧本库」</span>
+            <span id="lastSync">尚未同步</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="chat-panel" aria-label="编剧智能体聊天区">
+      <div class="chat-head">
+        <div class="chat-title">
+          <span class="chat-avatar">AI</span>
+          <div>
+            <div class="chat-name">编剧智能体</div>
+            <div class="chat-sub">Web 应用聊天栏</div>
+          </div>
+        </div>
+        <div class="chat-actions">
+          <button id="chatConfigBtn" class="btn ghost small">配置</button>
+          <a id="chatOpenLink" class="btn ghost small disabled" target="_blank" rel="noopener">新窗口</a>
+        </div>
+      </div>
+      <div class="chat-body">
+        <div id="chatSetup" class="chat-setup">
+          <div class="setup-icon">聊</div>
+          <h3>接入 Dify Agent Web 应用</h3>
+          <ol>
+            <li>在 Dify 工作室打开「编剧智能体」并发布。</li>
+            <li>进入「嵌入网站」，复制 iframe 里的 src 地址。</li>
+            <li>粘贴到下方，页面会记住这个地址。</li>
+          </ol>
+          <input id="chatUrlInput" type="url" placeholder="https://cloud.dify.ai/agent/<token>" autocomplete="off">
+          <button id="chatUrlSave" class="btn primary">加载聊天栏</button>
+          <p class="hint">常见地址：https://cloud.dify.ai/agent/... 或 https://udify.app/agent/...</p>
+        </div>
+        <iframe id="chatFrame" class="chat-frame hidden" title="编剧智能体 Web 应用" allow="microphone; clipboard-write"></iframe>
+      </div>
+    </aside>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="keyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+  <div class="modal-card">
+    <h3 id="keyModalTitle">连接实时知识库</h3>
+    <p>输入 Dify 经典知识库的 Knowledge API Key。Key 只保存在当前浏览器 localStorage，不会写入公开页面。</p>
+    <input id="keyInput" type="password" autocomplete="off" placeholder="dataset-...">
+    <div class="modal-actions">
+      <button id="keyCancel" class="btn ghost">取消</button>
+      <button id="keySave" class="btn primary">保存并连接</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+
+  const CONFIG = {
+    apiBase: 'https://api.dify.ai/v1',
+    datasetId: '4d690acb-7e2e-4c35-8f16-4a6b8b4bb256',
+    knowledgeApiKey: '',
+    preferredTitle: '当前项目剧本',
+    pollMs: 5000,
+    chatEmbedUrl: 'https://udify.app/agent/9mMESbY7SLLR50IJ',
+    snapshotUrl: './script.txt'
+  };
+
+  const STORAGE_KEYS = {
+    fontSize: 'screenplay.fontSize',
+    chatUrl: 'screenplay.chatEmbedUrl',
+    knowledgeKey: 'screenplay.knowledgeApiKey'
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    docSelect: $('docSelect'),
+    autoBtn: $('autoBtn'),
+    fontDown: $('fontDown'),
+    fontUp: $('fontUp'),
+    refreshBtn: $('refreshBtn'),
+    keyBtn: $('keyBtn'),
+    keyModal: $('keyModal'),
+    keyInput: $('keyInput'),
+    keySave: $('keySave'),
+    keyCancel: $('keyCancel'),
+    syncState: $('syncState'),
+    syncText: $('syncText'),
+    progressBar: $('progressBar'),
+    readerScroll: $('readerScroll'),
+    paper: $('paper'),
+    docTitle: $('docTitle'),
+    docStatus: $('docStatus'),
+    docChars: $('docChars'),
+    errorBanner: $('errorBanner'),
+    loadingState: $('loadingState'),
+    emptyState: $('emptyState'),
+    scriptContent: $('scriptContent'),
+    lastSync: $('lastSync'),
+    copyPromptBtn: $('copyPromptBtn'),
+    chatConfigBtn: $('chatConfigBtn'),
+    chatOpenLink: $('chatOpenLink'),
+    chatSetup: $('chatSetup'),
+    chatUrlInput: $('chatUrlInput'),
+    chatUrlSave: $('chatUrlSave'),
+    chatFrame: $('chatFrame'),
+    toast: $('toast')
+  };
+
+  const state = {
+    documents: [],
+    selectedId: null,
+    selectedName: '',
+    pinned: false,
+    content: '',
+    optionsSignature: '',
+    initialized: false,
+    busy: false,
+    timer: null,
+    toastTimer: null,
+    flashTimer: null,
+    fontSize: 18,
+    knowledgeKey: '',
+    mode: 'snapshot',
+    contentSignature: '',
+    lastFetchErrorAt: 0
+  };
+
+  function readStorage(key) {
+    try { return localStorage.getItem(key) || ''; } catch (_) { return ''; }
+  }
+  function writeStorage(key, value) {
+    try { localStorage.setItem(key, value); } catch (_) {}
+  }
+  function normalizeName(value) {
+    return String(value || '').trim().replace(/\s+/g, ' ');
+  }
+  function formatTime(date) {
+    const d = date instanceof Date ? date : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function formatCreated(ts) {
+    if (!ts) return '';
+    const date = new Date(Number(ts) * 1000);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return (date.getMonth() + 1) + '/' + date.getDate() + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function setSyncState(kind, text) {
+    el.syncState.className = 'sync-state ' + kind;
+    el.syncText.textContent = text;
+  }
+  function notify(message) {
+    el.toast.textContent = message;
+    el.toast.classList.add('show');
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+  }
+  function flashPaper() {
+    el.paper.classList.add('flash');
+    clearTimeout(state.flashTimer);
+    state.flashTimer = setTimeout(() => el.paper.classList.remove('flash'), 950);
+  }
+
+  async function apiFetch(path) {
+    const base = CONFIG.apiBase.replace(/\/+$/, '');
+    const res = await fetch(base + path, {
+      headers: { Authorization: 'Bearer ' + state.knowledgeKey },
+      cache: 'no-store'
+    });
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const data = await res.json();
+        detail = data && (data.message || data.error) ? ' · ' + (data.message || data.error) : '';
+      } catch (_) {}
+      throw new Error('HTTP ' + res.status + detail);
+    }
+    return res.json();
+  }
+
+  async function listDocuments() {
+    const id = encodeURIComponent(CONFIG.datasetId);
+    const data = await apiFetch('/datasets/' + id + '/documents?page=1&limit=100');
+    return Array.isArray(data.data) ? data.data.slice() : [];
+  }
+
+  function sortNewest(docs) {
+    return docs.slice().sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0));
+  }
+
+  function chooseDocument(docs) {
+    if (!docs.length) return null;
+    const newest = sortNewest(docs);
+    if (state.pinned && state.selectedId) {
+      const pinned = newest.find((d) => d.id === state.selectedId);
+      if (pinned) return pinned;
+      state.pinned = false;
+    }
+    const target = normalizeName(CONFIG.preferredTitle);
+    const exact = newest.filter((d) => normalizeName(d.name) === target);
+    if (exact.length) return exact[0];
+    if (state.selectedId) {
+      const current = newest.find((d) => d.id === state.selectedId);
+      if (current) return current;
+    }
+    return newest[0];
+  }
+
+  function renderDocOptions(docs, selectedId) {
+    const sorted = sortNewest(docs);
+    const signature = sorted.map((d) => [d.id, d.name || '', d.created_at || '', d.indexing_status || ''].join('|')).join('~');
+    if (signature === state.optionsSignature) {
+      el.docSelect.value = selectedId || '';
+      return;
+    }
+    state.optionsSignature = signature;
+    el.docSelect.replaceChildren();
+    if (!sorted.length) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '暂无文档';
+      el.docSelect.appendChild(opt);
+      return;
+    }
+    const target = normalizeName(CONFIG.preferredTitle);
+    sorted.forEach((doc) => {
+      const opt = document.createElement('option');
+      opt.value = doc.id;
+      const suffix = normalizeName(doc.name) === target ? ' · 当前剧本' : '';
+      opt.textContent = (doc.name || '(未命名文档)') + suffix;
+      const created = formatCreated(doc.created_at);
+      opt.title = created ? '创建时间 ' + created : '';
+      el.docSelect.appendChild(opt);
+    });
+    el.docSelect.value = selectedId || '';
+  }
+
+  async function fetchDocumentText(docId) {
+    const ds = encodeURIComponent(CONFIG.datasetId);
+    const doc = encodeURIComponent(docId);
+    const base = '/datasets/' + ds + '/documents/' + doc;
+    try {
+      const dl = await apiFetch(base + '/download');
+      if (!dl || typeof dl.url !== 'string' || !dl.url) throw new Error('未返回原文档下载地址');
+      const raw = await fetch(dl.url, { cache: 'no-store' });
+      if (!raw.ok) throw new Error('下载原文档失败 HTTP ' + raw.status);
+      return (await raw.text()).replace(/^\uFEFF/, '');
+    } catch (downloadError) {
+      try {
+        const seg = await apiFetch(base + '/segments?page=1&limit=100');
+        const rows = Array.isArray(seg.data)
+          ? seg.data.slice().sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0))
+          : [];
+        if (rows.length) return rows.map((row) => row.content || '').join('\n\n');
+      } catch (_) {}
+      throw downloadError;
+    }
+  }
+
+  function isSceneHeading(line) {
+    const t = line.replace(/^#{1,6}\s+/, '').trim();
+    if (!t) return false;
+    return /^(?:\d+[\.、]\s*)?(场景|第[一二三四五六七八九十百千0-9]+场|内景|外景|内\/外景|INT\.?|EXT\.?|INT\/EXT)/i.test(t);
+  }
+
+  function renderScript(text) {
+    const normalized = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    const frag = document.createDocumentFragment();
+    if (!normalized.trim()) {
+      const empty = document.createElement('div');
+      empty.className = 'script-line';
+      empty.textContent = '（文档内容为空）';
+      frag.appendChild(empty);
+      el.scriptContent.replaceChildren(frag);
+      return;
+    }
+    normalized.split('\n').forEach((line) => {
+      const row = document.createElement('div');
+      row.className = 'script-line';
+      if (!line.trim()) {
+        row.classList.add('blank');
+        frag.appendChild(row);
+        return;
+      }
+      const heading = line.match(/^(#{1,6})\s+(.*)$/);
+      if (heading) {
+        if (heading[1].length === 1) row.classList.add('script-title');
+        else row.classList.add('scene-heading');
+        row.textContent = heading[2];
+        frag.appendChild(row);
+        return;
+      }
+      if (isSceneHeading(line)) {
+        row.classList.add('scene-heading');
+        row.textContent = line.trim();
+        frag.appendChild(row);
+        return;
+      }
+      if (/^\s*[-*]\s+/.test(line)) {
+        row.classList.add('bullet-line');
+        row.textContent = line;
+        frag.appendChild(row);
+        return;
+      }
+      const match = line.match(/^(\s*)([A-Za-z\u4e00-\u9fa5·][A-Za-z0-9\u4e00-\u9fa5·]{0,7})((?:（[^）]{0,24}）|\([^)]{0,24}\))?)([：:])(.*)$/);
+      const nonSpeaker = ['类型', '题材', '人物', '时间', '地点', '场景', '视觉母题', '主题', '备注', '说明', '道具', '服装', '化妆', '片名', '编剧', '导演', '版本', '提示', '注'];
+      if (match && match[5].trim().length > 0 && !nonSpeaker.includes(match[2])) {
+        row.classList.add('dialogue');
+        if (match[1]) row.appendChild(document.createTextNode(match[1]));
+        const speaker = document.createElement('span');
+        speaker.className = 'speaker';
+        speaker.textContent = match[2] + match[3] + match[4];
+        const speech = document.createElement('span');
+        speech.className = 'speech';
+        speech.textContent = match[5];
+        row.appendChild(speaker);
+        row.appendChild(speech);
+      } else {
+        row.textContent = line;
+      }
+      frag.appendChild(row);
+    });
+    el.scriptContent.replaceChildren(frag);
+  }
+
+  function statusInfo(doc) {
+    const raw = String((doc && (doc.indexing_status || doc.display_status)) || '').toLowerCase();
+    if (raw === 'completed' || raw === 'available' || raw === 'enabled') return { text: '已索引', cls: 'available' };
+    if (raw === 'error' || raw === 'failed') return { text: '索引失败', cls: 'error' };
+    if (raw === 'waiting' || raw === 'queuing' || raw === 'parsing' || raw === 'cleaning' || raw === 'splitting' || raw === 'indexing') return { text: '索引中', cls: 'indexing' };
+    return { text: '待索引', cls: '' };
+  }
+
+  function updateProgress() {
+    const box = el.readerScroll;
+    const max = box.scrollHeight - box.clientHeight;
+    const pct = max > 0 ? Math.min(100, Math.max(0, (box.scrollTop / max) * 100)) : 0;
+    el.progressBar.style.width = pct.toFixed(2) + '%';
+  }
+
+  function showEmptyState() {
+    el.loadingState.classList.add('hidden');
+    el.scriptContent.classList.add('hidden');
+    el.errorBanner.classList.add('hidden');
+    el.emptyState.classList.remove('hidden');
+    el.docTitle.textContent = CONFIG.preferredTitle;
+    el.docStatus.textContent = '等待剧本';
+    el.docStatus.className = 'status-pill';
+    el.docChars.textContent = '0 字';
+    el.lastSync.textContent = '等待剧本写入';
+    document.title = '剧本现场 · 当前项目剧本';
+    setSyncState('wait', '等待剧本');
+  }
+
+  function hasLiveKey() {
+    return Boolean(state.knowledgeKey && state.knowledgeKey.trim());
+  }
+
+  async function loadSnapshot() {
+    state.mode = 'snapshot';
+    try {
+      const res = await fetch(CONFIG.snapshotUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = (await res.text()).replace(/^\uFEFF/, '');
+      if (!text.trim()) throw new Error('empty snapshot');
+      state.selectedId = null;
+      state.selectedName = CONFIG.preferredTitle;
+      state.content = text;
+      state.contentSignature = 'snapshot';
+      el.docSelect.disabled = true;
+      el.docSelect.replaceChildren();
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '公开快照';
+      el.docSelect.appendChild(opt);
+      el.docTitle.textContent = CONFIG.preferredTitle;
+      el.docStatus.textContent = '公开快照';
+      el.docStatus.className = 'status-pill';
+      el.docChars.textContent = text.replace(/\s/g, '').length + ' 字';
+      el.lastSync.textContent = '当前为公开快照';
+      el.loadingState.classList.add('hidden');
+      el.emptyState.classList.add('hidden');
+      el.errorBanner.classList.add('hidden');
+      el.scriptContent.classList.remove('hidden');
+      renderScript(text);
+      setSyncState('wait', '快照模式');
+      document.title = '剧本现场 · ' + CONFIG.preferredTitle;
+      state.initialized = true;
+    } catch (err) {
+      el.loadingState.classList.add('hidden');
+      el.scriptContent.classList.add('hidden');
+      el.errorBanner.classList.add('hidden');
+      el.emptyState.classList.remove('hidden');
+      el.docSelect.disabled = true;
+      el.docSelect.replaceChildren();
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '未连接';
+      el.docSelect.appendChild(opt);
+      el.docTitle.textContent = CONFIG.preferredTitle;
+      el.docStatus.textContent = '未连接';
+      el.docStatus.className = 'status-pill';
+      el.docChars.textContent = '0 字';
+      el.lastSync.textContent = '等待连接知识库';
+      setSyncState('wait', '未连接');
+      state.initialized = true;
+    }
+  }
+
+  function openKeyModal() {
+    el.keyInput.value = state.knowledgeKey || '';
+    el.keyModal.classList.remove('hidden');
+    setTimeout(() => el.keyInput.focus(), 40);
+  }
+
+  function closeKeyModal() {
+    el.keyModal.classList.add('hidden');
+  }
+
+  function applyKnowledgeKey(raw) {
+    const key = String(raw || '').trim();
+    if (!key) {
+      notify('请输入 Knowledge API Key');
+      return false;
+    }
+    state.knowledgeKey = key;
+    state.mode = 'live';
+    writeStorage(STORAGE_KEYS.knowledgeKey, key);
+    el.keyBtn.textContent = '更换 Key';
+    closeKeyModal();
+    state.pinned = false;
+    state.selectedId = null;
+    state.content = '';
+    state.contentSignature = '';
+    state.optionsSignature = '';
+    el.docSelect.disabled = false;
+    el.emptyState.classList.add('hidden');
+    el.scriptContent.classList.add('hidden');
+    el.errorBanner.classList.add('hidden');
+    el.loadingState.classList.remove('hidden');
+    refresh(true);
+    notify('已连接实时知识库');
+    return true;
+  }
+
+  async function refresh(manual) {
+    if (state.busy) return;
+    state.busy = true;
+    if (!hasLiveKey()) {
+      try { await loadSnapshot(); } finally { state.busy = false; }
+      return;
+    }
+    if (Date.now() - state.lastFetchErrorAt < 12000) {
+      state.busy = false;
+      return;
+    }
+    if (!state.initialized) setSyncState('wait', '连接中');
+    try {
+      const docs = await listDocuments();
+      state.documents = docs;
+      const selected = chooseDocument(docs);
+      const switched = !selected || selected.id !== state.selectedId;
+      if (selected) {
+        state.selectedId = selected.id;
+        state.selectedName = selected.name || '';
+      } else {
+        state.selectedId = null;
+        state.selectedName = '';
+      }
+      el.docSelect.disabled = false;
+      state.mode = 'live';
+      renderDocOptions(docs, state.selectedId);
+
+      if (!selected) {
+        state.content = '';
+        showEmptyState();
+        state.initialized = true;
+        return;
+      }
+
+      const uploadFileId = selected.data_source_info && selected.data_source_info.upload_file_id
+        ? selected.data_source_info.upload_file_id
+        : '';
+      const signature = [
+        selected.id,
+        selected.name || '',
+        selected.word_count || 0,
+        selected.tokens || 0,
+        selected.indexing_status || '',
+        uploadFileId
+      ].join('|');
+      const mustFetch = switched || !state.content || signature !== state.contentSignature;
+      let text = state.content;
+      if (mustFetch) {
+        const fetched = await fetchDocumentText(selected.id);
+        const previous = state.content;
+        const contentChanged = switched || fetched !== previous;
+        text = fetched;
+        state.content = text;
+        state.contentSignature = signature;
+        if (contentChanged) {
+          renderScript(text);
+          if (!switched && state.initialized) {
+            notify('剧本已更新');
+            flashPaper();
+          }
+          if (switched) {
+            el.readerScroll.scrollTop = 0;
+            updateProgress();
+          }
+        }
+      } else {
+        state.contentSignature = signature;
+      }
+
+      el.docTitle.textContent = selected.name || CONFIG.preferredTitle;
+      const info = statusInfo(selected);
+      el.docStatus.textContent = info.text;
+      el.docStatus.className = 'status-pill' + (info.cls ? ' ' + info.cls : '');
+      el.docChars.textContent = text.replace(/\s/g, '').length + ' 字';
+      el.lastSync.textContent = '上次同步 ' + formatTime(new Date());
+      el.loadingState.classList.add('hidden');
+      el.emptyState.classList.add('hidden');
+      el.errorBanner.classList.add('hidden');
+      el.scriptContent.classList.remove('hidden');
+      setSyncState('ok', '实时同步');
+      document.title = (selected.name || '剧本') + ' · 剧本现场';
+      state.lastFetchErrorAt = 0;
+      state.initialized = true;
+    } catch (err) {
+      el.loadingState.classList.add('hidden');
+      const errMsg = err && err.message ? err.message : String(err);
+      const errHint = /401|403/.test(errMsg) ? '；请点击「更换 Key」检查 Knowledge API Key' : '';
+      el.errorBanner.textContent = '同步失败：' + errMsg + errHint;
+      el.errorBanner.classList.remove('hidden');
+      if (!state.content) {
+        el.emptyState.classList.add('hidden');
+        el.scriptContent.classList.add('hidden');
+      }
+      state.lastFetchErrorAt = Date.now();
+      setSyncState('error', '同步失败');
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  function applyFontSize(size) {
+    const value = Math.min(26, Math.max(14, Number(size) || 18));
+    state.fontSize = value;
+    document.documentElement.style.setProperty('--script-size', value + 'px');
+    writeStorage(STORAGE_KEYS.fontSize, String(value));
+  }
+
+  function setChatUrl(raw, persist) {
+    const url = String(raw || '').trim();
+    if (!/^https?:\/\//i.test(url)) {
+      notify('请输入以 http:// 或 https:// 开头的地址');
+      return false;
+    }
+    el.chatFrame.src = url;
+    el.chatFrame.classList.remove('hidden');
+    el.chatSetup.classList.add('hidden');
+    el.chatOpenLink.href = url;
+    el.chatOpenLink.classList.remove('disabled');
+    el.chatOpenLink.removeAttribute('aria-disabled');
+    if (persist) writeStorage(STORAGE_KEYS.chatUrl, url);
+    return true;
+  }
+
+  function showChatSetup(focus) {
+    const current = el.chatFrame.getAttribute('src') || '';
+    if (current) el.chatUrlInput.value = current;
+    el.chatSetup.classList.remove('hidden');
+    el.chatFrame.classList.add('hidden');
+    if (focus) el.chatUrlInput.focus();
+  }
+
+  function initChat() {
+    const saved = readStorage(STORAGE_KEYS.chatUrl);
+    const initial = saved || CONFIG.chatEmbedUrl || '';
+    if (initial) {
+      if (!setChatUrl(initial, false)) showChatSetup(false);
+    } else {
+      el.chatSetup.classList.remove('hidden');
+      el.chatFrame.classList.add('hidden');
+    }
+  }
+
+  function startPolling() {
+    clearInterval(state.timer);
+    const ms = Math.max(2000, Number(CONFIG.pollMs) || 4000);
+    state.timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && hasLiveKey()) refresh(false);
+    }, ms);
+  }
+
+  el.refreshBtn.addEventListener('click', () => refresh(true));
+
+  el.autoBtn.addEventListener('click', () => {
+    state.pinned = false;
+    state.selectedId = null;
+    state.content = '';
+    state.contentSignature = '';
+    el.readerScroll.scrollTop = 0;
+    updateProgress();
+    refresh(true);
+  });
+
+  el.docSelect.addEventListener('change', () => {
+    if (!el.docSelect.value) return;
+    state.selectedId = el.docSelect.value;
+    state.pinned = true;
+    state.content = '';
+    state.contentSignature = '';
+    el.readerScroll.scrollTop = 0;
+    updateProgress();
+    refresh(true);
+  });
+
+  el.fontDown.addEventListener('click', () => applyFontSize(state.fontSize - 1));
+  el.fontUp.addEventListener('click', () => applyFontSize(state.fontSize + 1));
+
+  el.copyPromptBtn.addEventListener('click', async () => {
+    const text = '把当前剧本保存到知识库，文档标题为「当前项目剧本」';
+    try {
+      await navigator.clipboard.writeText(text);
+      notify('提示词已复制');
+    } catch (_) {
+      notify('复制失败，请手动复制');
+    }
+  });
+
+  el.chatConfigBtn.addEventListener('click', () => showChatSetup(true));
+
+  el.chatUrlSave.addEventListener('click', () => {
+    if (setChatUrl(el.chatUrlInput.value, true)) notify('聊天栏已加载');
+  });
+
+  el.chatUrlInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (setChatUrl(el.chatUrlInput.value, true)) notify('聊天栏已加载');
+    }
+  });
+
+  el.readerScroll.addEventListener('scroll', updateProgress, { passive: true });
+  window.addEventListener('resize', updateProgress);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh(false);
+  });
+
+  el.keyBtn.addEventListener('click', openKeyModal);
+  el.keyCancel.addEventListener('click', closeKeyModal);
+  el.keySave.addEventListener('click', () => applyKnowledgeKey(el.keyInput.value));
+  el.keyInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      applyKnowledgeKey(el.keyInput.value);
+    } else if (event.key === 'Escape') {
+      closeKeyModal();
+    }
+  });
+  el.keyModal.addEventListener('click', (event) => {
+    if (event.target === el.keyModal) closeKeyModal();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !el.keyModal.classList.contains('hidden')) closeKeyModal();
+  });
+
+  function init() {
+    state.knowledgeKey = readStorage(STORAGE_KEYS.knowledgeKey) || CONFIG.knowledgeApiKey || '';
+    el.keyBtn.textContent = hasLiveKey() ? '更换 Key' : '连接知识库';
+    applyFontSize(Number(readStorage(STORAGE_KEYS.fontSize)) || 18);
+    initChat();
+    updateProgress();
+    refresh(false).finally(() => {
+      state.initialized = true;
+      el.loadingState.classList.add('hidden');
+      startPolling();
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
