@@ -62,34 +62,10 @@
     <section id="editor" class="editor" aria-label="剧本编辑区"></section>
 
     <div id="localNote" class="local-note">
-      正在读取知识库「剧本库」中的 .fountain 剧本。用户在页面上的修改只保存在当前浏览器，不会写回知识库；只有点击「提交给 Agent」并经你与 Agent 交互后，Agent 才会更新知识库。
+      正在读取知识库「剧本库」…
     </div>
   </main>
 
-  <aside class="right-panel">
-    <div class="panel-head">剧本智能体 · Agent</div>
-    <div id="agentConfigured" class="agent-configured hidden">
-      <span>已加载 Agent 对话</span>
-      <button id="agentChangeBtn" class="link-btn" type="button">更换地址</button>
-    </div>
-    <div id="agentSetup" class="agent-setup">
-      <p>填入 Dify Agent Web App 的嵌入 iframe 地址，在这里与剧本智能体对话。</p>
-      <input id="agentUrlInput" type="url" placeholder="https://udify.app/agent/..." autocomplete="off">
-      <button id="agentUrlSave" class="btn primary" type="button">加载 Agent</button>
-    </div>
-    <iframe id="agentFrame" class="agent-frame hidden" title="剧本智能体" allow="microphone; clipboard-write"></iframe>
-    <div class="agent-hint">
-      <strong>协作流程</strong>
-      <ol>
-        <li>本页定时轮询知识库「剧本库」，显示最新 .fountain 剧本；</li>
-        <li>你在页面上的修改只保存在本地，<b>不会</b>自动写回知识库；</li>
-        <li>点击「提交给 Agent」：本地 Fountain 稿 + 指令写入知识库文档 <code>__提交给Agent__</code>，同时自动调用 Agent Web App 接口启动一个新对话；</li>
-        <li>右侧 iframe 会自动切换到该对话，Agent 读取提交箱后与你交互，并用 <code>kb_write</code> 控制知识库里的剧本；</li>
-        <li>如果 Agent Web App 未公开或自动启动失败，页面会提示，你仍可在右侧手动对话中说「处理我刚提交的稿子」；</li>
-        <li>Agent 更新知识库后，本页下一次轮询会自动载入新版本；如果你之后又有未提交的本地修改，则不会被覆盖，会显示「载入知识库最新」按钮。</li>
-      </ol>
-    </div>
-  </aside>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -109,7 +85,7 @@
 <div id="submitModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
   <div class="modal-card wide-card">
     <h3 id="submitTitle">提交给 Agent</h3>
-    <p>提交只把当前 Fountain 稿和指令写入知识库的 <code>__提交给Agent__</code> 提交箱，<b>不会直接修改目标剧本</b>。随后请在右侧与 Agent 对话，由 Agent 决定如何处理并控制知识库。</p>
+    <p>提交只把当前 Fountain 稿和指令写入知识库的 <code>__提交给Agent__</code> 提交箱，<b>不会直接修改目标剧本</b>。随后在 Dify 对话中继续，由 Agent 决定如何处理并控制知识库。</p>
     <div id="submitTarget" class="submit-target"></div>
     <label class="field-label" for="submitInstruction">给 Agent 的指令 / 说明</label>
     <textarea id="submitInstruction" class="import-textarea" rows="4" placeholder="例如：把场景 1 老秦的第一句对白改得更克制，保留潜台词；先给我方案，确认后再写回知识库。"></textarea>
@@ -155,10 +131,6 @@
         <label class="field-label" for="settingWebhook">提交给 Agent 的 Webhook 地址（agent_inbox）</label>
         <input id="settingWebhook" type="url" placeholder="https://.../triggers/webhook/..." autocomplete="off">
       </div>
-      <div class="settings-full">
-        <label class="field-label" for="settingAgentUrl">Agent Web App iframe 地址</label>
-        <input id="settingAgentUrl" type="url" placeholder="https://udify.app/agent/..." autocomplete="off">
-      </div>
     </div>
     <div class="modal-actions">
       <button id="settingsCancel" class="btn ghost" type="button">取消</button>
@@ -169,28 +141,69 @@
 
 <div id="helpModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="modal-card wide-card">
-    <h3 id="helpTitle">剧本工作区使用说明</h3>
+    <h3 id="helpTitle">使用说明</h3>
     <div class="help-steps">
-      <h4>1. 静态页轮询知识库</h4>
-      <p>页面每 10 秒读取一次 Dify 知识库「剧本库」的文档列表，只显示非系统文档；文档元数据变化时再下载内容并按 Fountain 解析显示。为避免知识库限流，列表轮询优先，下载仅在变化或手动刷新时发生。</p>
-      <h4>2. 本地修改不写回知识库</h4>
-      <p>你在页面上的编辑只会保存在当前浏览器。页面不会 PUT/POST 修改知识库里的剧本；只有你点击「提交给 Agent」才会把本地 Fountain 稿和指令写入 <code>__提交给Agent__</code> 提交箱。</p>
-      <h4>3. 提交给 Agent</h4>
-      <p>点击「提交给 Agent」→ 写明指令 → 写入提交箱。随后页面会自动调用 Dify Agent Web App 的公开接口，以当前浏览器用户会话启动一个新对话，并让右侧 iframe 切换到该对话。Agent 会读取提交箱，通过 <code>kb_write</code> 与你交互并更新知识库。若 Agent 未公开或自动启动失败，你仍可以在右侧手动对话中说「处理我刚提交的稿子」。</p>
-      <h4>4. 自动刷新规则</h4>
-      <p>Agent 更新目标剧本后，页面下一次轮询会载入新版本；如果你提交后又做了新的本地修改，页面不会覆盖你的内容，而会显示「载入知识库最新」按钮由你决定。对话启动依赖 Agent Web App 处于公开访问模式；页面不保存任何 Dify App API Key。</p>
-      <h4>5. Fountain 统一约定</h4>
-      <p>标题页 <code>Title: 标题</code>；场景 <code>.内景 地点 - 时间</code>；动作普通段落；人物 <code>@角色名</code>，对白紧随下一行；括号提示独立一行；批注 <code>[[批注：内容]]</code>。页面块编辑区与源码视图会互相转换。</p>
-      <h4>6. 工具分工</h4>
-      <p><code>kb_write</code>：读写知识库剧本；<code>script_page</code>：知识库侧项目/活动状态；<code>agent_inbox</code> Webhook 工作流：接收页面提交并写入提交箱；Agent：与你交互并决定如何修改知识库。</p>
+      <h4>知识库轮询</h4>
+      <p>页面定时读取 Dify 知识库「剧本库」的文档列表，并在文档变化时读取分段内容，按 Fountain 解析显示。遇到限流会自动退避重试。</p>
+      <h4>本地修改</h4>
+      <p>页面上的编辑只保存在当前浏览器，不会自动写回知识库。可使用「放弃本地修改」恢复知识库最新版本，或点击「导出 .fountain」备份。</p>
+      <h4>提交给 Agent</h4>
+      <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的 Dify 对话按钮，手动发送「处理我刚提交的稿子」。</p>
+      <h4>自动刷新</h4>
+      <p>Agent 通过 <code>kb_write</code> 更新知识库后，页面下一次轮询会自动载入新版本；若你本地仍有未提交修改，则不会被覆盖。</p>
+      <h4>Fountain 约定</h4>
+      <p>标题页 <code>Title: 标题</code>；场景 <code>.内景 地点 - 时间</code>；动作普通段落；人物 <code>@角色名</code>，对白紧随下一行；括号提示独立一行；批注 <code>[[批注：内容]]</code>。</p>
+      <h4>工具分工</h4>
+      <p><code>kb_write</code>：读写知识库剧本；<code>script_page</code>：知识库侧项目/活动状态；<code>agent_inbox</code> Webhook：接收页面提交；Dify Agent：与你对话并控制知识库。</p>
     </div>
     <div class="modal-actions">
       <button id="helpClose" class="btn primary" type="button">知道了</button>
     </div>
   </div>
 </div>
+</div>
 
 <script src="./config.js"></script>
+<script>
+  (function () {
+    var key = 'screenplayStudio.endUserId.v2';
+    var uid = '';
+    try {
+      uid = localStorage.getItem(key) || '';
+      if (!uid) {
+        uid = 'web-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+        localStorage.setItem(key, uid);
+      }
+    } catch (e) {
+      uid = 'web-' + Date.now().toString(36);
+    }
+    window.__SCREENPLAY_END_USER_ID__ = uid;
+    window.difyChatbotConfig = {
+      token: '9mMESbY7SLLR50IJ',
+      baseUrl: 'https://udify.app',
+      routeSegment: 'agent',
+      inputs: {},
+      systemVariables: {
+        user_id: uid
+      },
+      userVariables: {}
+    };
+  })();
+</script>
 <script src="./app.js"></script>
+<script
+  src="https://udify.app/embed.min.js"
+  id="9mMESbY7SLLR50IJ"
+  defer>
+</script>
+<style>
+  #dify-chatbot-bubble-button {
+    background-color: #1C64F2 !important;
+  }
+  #dify-chatbot-bubble-window {
+    width: 24rem !important;
+    height: 40rem !important;
+  }
+</style>
 </body>
 </html>

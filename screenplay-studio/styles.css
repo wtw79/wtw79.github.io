@@ -254,3 +254,8 @@ select#blockTypeSelect { height: 29px; border-radius: 7px; border: 1px solid #3b
 @media (max-width: 760px) {
   .settings-grid { grid-template-columns: 1fr; }
 }
+
+/* Agent 使用 Dify 官方 embed 气泡，页面采用两栏布局 */
+.app { grid-template-columns: 236px minmax(0, 1fr); }
+.local-note { padding: 9px 18px; }
+
