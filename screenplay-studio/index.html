@@ -1,0 +1,153 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>剧本智能体 · 本地剧本工作区</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">剧</div>
+      <div>
+        <div class="brand-title">剧本智能体</div>
+        <div class="brand-sub">本地剧本工作区</div>
+      </div>
+    </div>
+    <div class="side-actions">
+      <button id="newProjectBtn" class="btn primary wide" type="button">＋ 新建剧本</button>
+      <button id="importBtn" class="btn ghost wide" type="button">导入剧本</button>
+    </div>
+    <div class="side-label">本地剧本列表</div>
+    <div id="projectList" class="note-list"></div>
+    <div class="sidebar-foot">
+      <div class="local-badge">仅保存在当前浏览器</div>
+      <button id="helpBtn" class="btn ghost wide" type="button">与 Agent 手动协同说明</button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <input id="projectTitle" class="title-input" placeholder="剧本标题" autocomplete="off">
+      <span id="saveBadge" class="save-badge">已自动保存</span>
+      <div class="top-actions">
+        <button id="copyBtn" class="btn ghost" type="button">复制文本</button>
+        <button id="exportTxtBtn" class="btn ghost" type="button">导出 TXT</button>
+        <button id="exportJsonBtn" class="btn ghost" type="button">导出 JSON</button>
+        <button id="deleteProjectBtn" class="btn ghost danger" type="button">删除剧本</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <span class="toolbar-label">当前块</span>
+      <select id="blockTypeSelect" aria-label="块类型">
+        <option value="scene_heading">场景标题</option>
+        <option value="action">动作描述</option>
+        <option value="dialogue">人物对白</option>
+        <option value="narration">旁白</option>
+        <option value="note">批注 / 设定</option>
+      </select>
+      <button id="addBlockBtn" class="btn ghost small" type="button">＋ 插入块</button>
+      <button id="deleteBlockBtn" class="btn ghost small" type="button">删除当前块</button>
+      <span class="toolbar-sep"></span>
+      <button id="undoBtn" class="btn ghost small" type="button">撤销</button>
+      <button id="redoBtn" class="btn ghost small" type="button">重做</button>
+      <span class="toolbar-spacer"></span>
+      <span id="wordCount" class="word-count">0 字</span>
+    </div>
+
+    <section id="editor" class="editor" aria-label="剧本编辑区"></section>
+
+    <div class="local-note">
+      本页是本地剧本工作区，不连接知识库、不发送任何 Key 或 PAT。Agent 通过 <code>kb_write</code> 把修改保存到 Dify 知识库后，本页不会自动回显；请从知识库下载或复制剧本，再点击「导入剧本」。
+      <a class="link-btn" href="https://cloud.dify.ai/datasets/4d690acb-7e2e-4c35-8f16-4a6b8b4bb256/documents" target="_blank" rel="noopener">打开 Dify 剧本库</a>
+    </div>
+  </main>
+
+  <aside class="right-panel">
+    <div class="panel-head">剧本智能体 · Agent</div>
+    <div id="agentConfigured" class="agent-configured hidden">
+      <span>已加载 Agent 对话</span>
+      <button id="agentChangeBtn" class="link-btn" type="button">更换地址</button>
+    </div>
+    <div id="agentSetup" class="agent-setup">
+      <p>填入 Dify Agent Web App 的嵌入 iframe 地址，在这里与剧本智能体对话。</p>
+      <input id="agentUrlInput" type="url" placeholder="https://udify.app/agent/..." autocomplete="off">
+      <button id="agentUrlSave" class="btn primary" type="button">加载 Agent</button>
+    </div>
+    <iframe id="agentFrame" class="agent-frame hidden" title="剧本智能体" allow="microphone; clipboard-write"></iframe>
+    <div class="agent-hint">
+      <strong>手动协同流程</strong>
+      <ol>
+        <li>在右侧与 Agent 对话，Agent 用 <code>kb_write</code> 将改写保存到知识库；</li>
+        <li>本页不会自动读取知识库，也不会自动回显 Agent 的修改；</li>
+        <li>打开 Dify「剧本库」下载当前剧本文档，或复制剧本文本；</li>
+        <li>点击左侧「导入剧本」，把文档或文本导入本页继续编辑；</li>
+        <li>本页编辑只保存在当前浏览器，可随时导出 TXT / JSON 备份。</li>
+      </ol>
+    </div>
+  </aside>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<div id="newProjectModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="newProjectTitle">
+  <div class="modal-card">
+    <h3 id="newProjectTitle">新建剧本</h3>
+    <p>输入剧本标题。新建后只保存在当前浏览器，不会自动发给 Agent 或知识库。</p>
+    <input id="newProjectTitleInput" type="text" maxlength="80" placeholder="例如：新场景草稿" autocomplete="off">
+    <div class="modal-actions">
+      <button id="newProjectCancel" class="btn ghost" type="button">取消</button>
+      <button id="newProjectCreate" class="btn primary" type="button">创建</button>
+    </div>
+  </div>
+</div>
+
+<div id="importModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+  <div class="modal-card wide-card import-card">
+    <h3 id="importTitle">导入剧本</h3>
+    <p>支持导入 TXT、Markdown、JSON 文件，或直接粘贴从 Dify 知识库复制/下载的剧本文本。JSON 可以是本页导出的单个剧本，或包含多个剧本的备份。</p>
+    <div class="import-file-row">
+      <label class="btn ghost" for="importFileInput">选择文件（TXT / MD / JSON）</label>
+      <input id="importFileInput" type="file" accept=".txt,.md,.markdown,.json,text/plain,application/json" hidden>
+      <span id="importFileName" class="import-file-name">未选择文件</span>
+    </div>
+    <label class="field-label" for="importTitleInput">剧本标题（可选）</label>
+    <input id="importTitleInput" type="text" maxlength="80" placeholder="留空则自动从文件名或正文标题提取">
+    <label class="field-label" for="importTextInput">剧本文本 / JSON</label>
+    <textarea id="importTextInput" class="import-textarea" rows="10" placeholder="把从知识库下载或复制的剧本粘贴到这里；也可以先在上方选择文件"></textarea>
+    <label class="check-row"><input id="importReplaceCurrent" type="checkbox"> 覆盖当前正在编辑的剧本（不勾选则作为新剧本导入）</label>
+    <div class="modal-actions">
+      <button id="importCancel" class="btn ghost" type="button">取消</button>
+      <button id="importConfirm" class="btn primary" type="button">导入</button>
+    </div>
+  </div>
+</div>
+
+<div id="helpModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal-card wide-card">
+    <h3 id="helpTitle">与 Agent 手动协同说明</h3>
+    <p>本页只负责本地剧本编辑与展示，不保存到 Dify 知识库，也不需要 GitHub PAT 或任何 API Key。剧本智能体仍是主体，继续通过 Dify 的 <code>kb_write</code> 与 <code>script_page</code> 工具工作。</p>
+    <div class="help-steps">
+      <h4>1. 让 Agent 修改剧本</h4>
+      <p>在右侧 Agent 对话中说明要改哪部剧本、哪一段。Agent 会把改写内容通过 <code>kb_write</code> 写入 Dify 知识库「剧本库」，聊天里只返回操作回执。</p>
+      <h4>2. 把修改带回本页</h4>
+      <p>本页不会自动读取知识库。打开 <a class="link-btn" href="https://cloud.dify.ai/datasets/4d690acb-7e2e-4c35-8f16-4a6b8b4bb256/documents" target="_blank" rel="noopener">Dify 剧本库</a>，下载对应剧本文档或复制正文，然后点击左侧「导入剧本」，选择文件或粘贴文本。</p>
+      <h4>3. 把本页修改交给 Agent</h4>
+      <p>在本页编辑后，可点击「复制文本」或「导出 TXT」，把最新剧本内容交给 Agent 或更新到知识库；也可以在对话中让 Agent 读取知识库当前版本再修改。</p>
+      <h4>4. 本地备份</h4>
+      <p>本页所有剧本自动保存在当前浏览器的本地存储中。清理浏览器数据或换设备前，请使用「导出 JSON」备份；之后可通过「导入剧本」恢复。</p>
+      <h4>5. 工具分工</h4>
+      <p><code>kb_write</code>：读写知识库里的剧本内容；<code>script_page</code>：项目状态、当前项目与页面活动记录；本页：本地编辑与手动导入导出。</p>
+    </div>
+    <div class="modal-actions">
+      <button id="helpClose" class="btn primary" type="button">知道了</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>

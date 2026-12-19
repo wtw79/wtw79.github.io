@@ -1,0 +1,678 @@
+{
+  "projects": [
+    {
+      "id": "seed-e69cabe7",
+      "title": "《末班车》",
+      "blocks": [
+        {
+          "id": "b1",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 1 外景 公交总站 夜"
+        },
+        {
+          "id": "b2",
+          "type": "action",
+          "speaker": "",
+          "text": "末班车 37 路停在站台。老秦关掉调度屏，拿起保温杯。"
+        },
+        {
+          "id": "b3",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁一路小跑过来，在白线前停下，喘着气。"
+        },
+        {
+          "id": "b4",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "最后一班了。"
+        },
+        {
+          "id": "b5",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "知道。今天刚下班。"
+        },
+        {
+          "id": "b6",
+          "type": "action",
+          "speaker": "",
+          "text": "老秦看了她一眼，把车门打开。"
+        },
+        {
+          "id": "b7",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "上来吧。今晚没什么人。"
+        },
+        {
+          "id": "b8",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 2 内景 37 路公交车 夜"
+        },
+        {
+          "id": "b9",
+          "type": "action",
+          "speaker": "",
+          "text": "车厢空着大半。许宁坐在后排靠窗的位置，把工作牌塞进包里。"
+        },
+        {
+          "id": "b10",
+          "type": "action",
+          "speaker": "",
+          "text": "车过两站，一个女孩上来，坐在她前一排。女孩抱着一只纸袋，袋口露出简历的一角。"
+        },
+        {
+          "id": "b11",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁无意间看见女孩在车窗倒影里擦眼泪。"
+        },
+        {
+          "id": "b12",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "面试没过？"
+        },
+        {
+          "id": "b13",
+          "type": "action",
+          "speaker": "",
+          "text": "女孩点头，又摇头。"
+        },
+        {
+          "id": "b14",
+          "type": "dialogue",
+          "speaker": "女孩",
+          "text": "过了。我没去。"
+        },
+        {
+          "id": "b15",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁没有追问。车厢里只剩发动机的低鸣。"
+        },
+        {
+          "id": "b16",
+          "type": "dialogue",
+          "speaker": "女孩",
+          "text": "姐姐，你做的工作，是你想做的吗？"
+        },
+        {
+          "id": "b17",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁看着窗外后退的路灯。"
+        },
+        {
+          "id": "b18",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "我二十岁的时候，觉得只要熬过去就好了。"
+        },
+        {
+          "id": "b19",
+          "type": "dialogue",
+          "speaker": "女孩",
+          "text": "现在呢？"
+        },
+        {
+          "id": "b20",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "现在我知道了，熬过去只是开始。你得想清楚要往哪里走。"
+        },
+        {
+          "id": "b21",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 3 内景 37 路公交车 夜"
+        },
+        {
+          "id": "b22",
+          "type": "action",
+          "speaker": "",
+          "text": "老秦从后视镜里看了一眼。前方路口红灯，车缓缓停下。"
+        },
+        {
+          "id": "b23",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "我开这条线二十三年。"
+        },
+        {
+          "id": "b24",
+          "type": "action",
+          "speaker": "",
+          "text": "女孩抬头。"
+        },
+        {
+          "id": "b25",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "头十年，我觉得每天都是一样的。后来有一天，一个小伙子从终点站追上来，说他昨天把钱包落车上了。钱包里只有一张回家的车票。"
+        },
+        {
+          "id": "b26",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "他拿到钱包的时候哭了。"
+        },
+        {
+          "id": "b27",
+          "type": "dialogue",
+          "speaker": "女孩",
+          "text": "为什么？"
+        },
+        {
+          "id": "b28",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "那张票是第二天早上的。他说他差点就留在这座城市了。回去的票，是他妈给他买的。"
+        },
+        {
+          "id": "b29",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁看向老秦。老秦笑了一下，把车重新挂上挡。"
+        },
+        {
+          "id": "b30",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "我们这辆车啊，看着是在重复同一条路，其实每天都有人第一次来，也有人最后一次走。"
+        },
+        {
+          "id": "b31",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 4 外景 终点站 夜"
+        },
+        {
+          "id": "b32",
+          "type": "action",
+          "speaker": "",
+          "text": "车停在终点站。女孩下车前，把纸袋里的简历抽出来，平整地放回包里。"
+        },
+        {
+          "id": "b33",
+          "type": "dialogue",
+          "speaker": "女孩",
+          "text": "谢谢师傅。谢谢姐姐。"
+        },
+        {
+          "id": "b34",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁点头。女孩走进站台的灯里。"
+        },
+        {
+          "id": "b35",
+          "type": "action",
+          "speaker": "",
+          "text": "老秦关掉发动机，车厢的灯还亮着。"
+        },
+        {
+          "id": "b36",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "还没到站？"
+        },
+        {
+          "id": "b37",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "到了。"
+        },
+        {
+          "id": "b38",
+          "type": "action",
+          "speaker": "",
+          "text": "她站起来，又停住。"
+        },
+        {
+          "id": "b39",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "秦师傅，下个月你退休了？"
+        },
+        {
+          "id": "b40",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "嗯。开了二十三年，够了。"
+        },
+        {
+          "id": "b41",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "那你退休后想做什么？"
+        },
+        {
+          "id": "b42",
+          "type": "action",
+          "speaker": "",
+          "text": "老秦想了想，从驾驶座旁边拿出一张折得发旧的纸。"
+        },
+        {
+          "id": "b43",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "去学修表。我年轻时在钟表厂干过，后来厂子没了。"
+        },
+        {
+          "id": "b44",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁愣了一下，笑了。那是她整晚第一次真正放松下来。"
+        },
+        {
+          "id": "b45",
+          "type": "dialogue",
+          "speaker": "许宁",
+          "text": "挺好的。时间握在自己手里。"
+        },
+        {
+          "id": "b46",
+          "type": "dialogue",
+          "speaker": "老秦",
+          "text": "是啊。修的是停下来的东西，等它重新走。"
+        },
+        {
+          "id": "b47",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁下车。末班车的车门缓缓合上。"
+        },
+        {
+          "id": "b48",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 5 外景 终点站站台 夜"
+        },
+        {
+          "id": "b49",
+          "type": "action",
+          "speaker": "",
+          "text": "站台只剩许宁一个人。她打开手机，给护士长发了一条消息："
+        },
+        {
+          "id": "b50",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁（打字）：明天开始，我想调去白班。"
+        },
+        {
+          "id": "b51",
+          "type": "action",
+          "speaker": "",
+          "text": "消息发送成功。她收起手机，抬头看了一眼站牌。"
+        },
+        {
+          "id": "b52",
+          "type": "action",
+          "speaker": "",
+          "text": "37 路的灯已经熄灭。远处，城市的灯还亮着。"
+        },
+        {
+          "id": "b53",
+          "type": "action",
+          "speaker": "",
+          "text": "许宁把手插进口袋，沿着人行道往前走。"
+        },
+        {
+          "id": "b54",
+          "type": "action",
+          "speaker": "",
+          "text": "背后传来一声清脆的铃声。一辆自行车从她身边经过，带起一阵很轻的风。"
+        }
+      ],
+      "updated_at": "2026-12-19T00:00:00.000Z"
+    },
+    {
+      "id": "seed-e5819ce6",
+      "title": "《停摆的钟》",
+      "blocks": [
+        {
+          "id": "b1",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 1 内景 修表铺 夜"
+        },
+        {
+          "id": "b2",
+          "type": "action",
+          "speaker": "",
+          "text": "雨声贴着玻璃。工作台上摊着十几只拆开的表，台灯只照亮桌面一角。"
+        },
+        {
+          "id": "b3",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚戴着放大镜，用镊子夹起一枚比米粒还小的齿轮。门铃响了一声，她没有抬头。"
+        },
+        {
+          "id": "b4",
+          "type": "action",
+          "speaker": "",
+          "text": "周启明收伞进门，肩上落着水。他站在柜台前，看见墙边那只停摆的座钟。"
+        },
+        {
+          "id": "b5",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "还在修？"
+        },
+        {
+          "id": "b6",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "修不好。"
+        },
+        {
+          "id": "b7",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "它停了七年。"
+        },
+        {
+          "id": "b8",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚放下镊子，摘下放大镜。两个人都没有看对方。"
+        },
+        {
+          "id": "b9",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "你来干什么？"
+        },
+        {
+          "id": "b10",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "小满明天走。她让我把这只钟带回去。"
+        },
+        {
+          "id": "b11",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "钟是我的。"
+        },
+        {
+          "id": "b12",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "她说，家里总得有个东西是准的。"
+        },
+        {
+          "id": "b13",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 2 内景 修表铺 夜"
+        },
+        {
+          "id": "b14",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚重新戴上放大镜，打开座钟的后盖。周启明站在旁边，伞尖在地面洇出一小圈水。"
+        },
+        {
+          "id": "b15",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "她报考了物理系。"
+        },
+        {
+          "id": "b16",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "我知道。"
+        },
+        {
+          "id": "b17",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "她没告诉你吧。"
+        },
+        {
+          "id": "b18",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚的镊子停了一下。"
+        },
+        {
+          "id": "b19",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "她告诉过我，她不想活成我们这样。"
+        },
+        {
+          "id": "b20",
+          "type": "action",
+          "speaker": "",
+          "text": "周启明沉默。窗外一辆车驶过，灯光从两张脸上缓慢扫过。"
+        },
+        {
+          "id": "b21",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "我们哪样？"
+        },
+        {
+          "id": "b22",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "一个把时间修好给别人，一个把时间算给所有人。就是没有一小时是留给自己的。"
+        },
+        {
+          "id": "b23",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 3 外景 修表铺门口 夜"
+        },
+        {
+          "id": "b24",
+          "type": "action",
+          "speaker": "",
+          "text": "雨小了。小满背着书包站在檐下，手里拎着一袋刚买的电池。"
+        },
+        {
+          "id": "b25",
+          "type": "dialogue",
+          "speaker": "小满",
+          "text": "爸，你怎么来了？"
+        },
+        {
+          "id": "b26",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "来取钟。"
+        },
+        {
+          "id": "b27",
+          "type": "action",
+          "speaker": "",
+          "text": "小满看向店里。林岚坐在工作台前，台灯把她的影子投在玻璃上。"
+        },
+        {
+          "id": "b28",
+          "type": "dialogue",
+          "speaker": "小满",
+          "text": "她又说修不好？"
+        },
+        {
+          "id": "b29",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "她说钟是她的。"
+        },
+        {
+          "id": "b30",
+          "type": "action",
+          "speaker": "",
+          "text": "小满低头笑了一下，笑意很浅。"
+        },
+        {
+          "id": "b31",
+          "type": "dialogue",
+          "speaker": "小满",
+          "text": "那只钟，是我五岁时弄坏的。我拿它当闹钟，拆了发条。她一直知道。"
+        },
+        {
+          "id": "b32",
+          "type": "action",
+          "speaker": "",
+          "text": "周启明愣住。"
+        },
+        {
+          "id": "b33",
+          "type": "dialogue",
+          "speaker": "小满",
+          "text": "你们都觉得它在等谁修。其实她只是不想让它走。"
+        },
+        {
+          "id": "b34",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 4 内景 修表铺 夜"
+        },
+        {
+          "id": "b35",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚把最后一枚齿轮压进槽位。她拿起发条钥匙，慢慢拧了三圈。"
+        },
+        {
+          "id": "b36",
+          "type": "action",
+          "speaker": "",
+          "text": "座钟没有响。"
+        },
+        {
+          "id": "b37",
+          "type": "action",
+          "speaker": "",
+          "text": "她闭上眼，又拧了半圈。"
+        },
+        {
+          "id": "b38",
+          "type": "action",
+          "speaker": "",
+          "text": "咔哒一声，钟摆开始左右移动。屋子里忽然有了规律的、细小的声音。"
+        },
+        {
+          "id": "b39",
+          "type": "action",
+          "speaker": "",
+          "text": "周启明和小满同时推门进来，雨气跟着涌入。"
+        },
+        {
+          "id": "b40",
+          "type": "dialogue",
+          "speaker": "小满",
+          "text": "修好了？"
+        },
+        {
+          "id": "b41",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚没有回答。她把钟转过去，让他们看背面。"
+        },
+        {
+          "id": "b42",
+          "type": "action",
+          "speaker": "",
+          "text": "后盖上刻着一行很浅的字：给林岚，时间会证明。"
+        },
+        {
+          "id": "b43",
+          "type": "action",
+          "speaker": "",
+          "text": "周启明伸手碰了碰那行字，又收回来。"
+        },
+        {
+          "id": "b44",
+          "type": "dialogue",
+          "speaker": "周启明",
+          "text": "我刻的。那年我们刚结婚。"
+        },
+        {
+          "id": "b45",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "我知道。"
+        },
+        {
+          "id": "b46",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "我留着它，不是等你回来。是提醒我自己，时间不是用来证明谁的。"
+        },
+        {
+          "id": "b47",
+          "type": "scene_heading",
+          "speaker": "",
+          "text": "场景 5 外景 修表铺门口 清晨"
+        },
+        {
+          "id": "b48",
+          "type": "action",
+          "speaker": "",
+          "text": "天亮了。雨停，街面泛着水光。小满把座钟抱在怀里，周启明替她拉开车门。"
+        },
+        {
+          "id": "b49",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚站在门口，手里还拿着那把发条钥匙。"
+        },
+        {
+          "id": "b50",
+          "type": "dialogue",
+          "speaker": "小满",
+          "text": "妈，到了我给你发消息。"
+        },
+        {
+          "id": "b51",
+          "type": "dialogue",
+          "speaker": "林岚",
+          "text": "别发。你先把自己安顿好。"
+        },
+        {
+          "id": "b52",
+          "type": "action",
+          "speaker": "",
+          "text": "小满看着她，忽然上前抱了她一下。林岚整个人僵住，随后抬起手，轻轻拍了拍女儿的背。"
+        },
+        {
+          "id": "b53",
+          "type": "action",
+          "speaker": "",
+          "text": "车开走。林岚回到店里，把发条钥匙放进工具盒最上层。"
+        },
+        {
+          "id": "b54",
+          "type": "action",
+          "speaker": "",
+          "text": "那只座钟不在墙上，墙上留着一块比周围干净的方形痕迹。"
+        },
+        {
+          "id": "b55",
+          "type": "action",
+          "speaker": "",
+          "text": "林岚拉开窗帘，日光落在空出来的位置上。"
+        },
+        {
+          "id": "b56",
+          "type": "action",
+          "speaker": "",
+          "text": "她坐下，继续修下一只表。"
+        }
+      ],
+      "updated_at": "2026-12-19T00:00:00.000Z"
+    }
+  ]
+}
