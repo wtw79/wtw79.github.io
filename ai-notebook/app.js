@@ -161,7 +161,7 @@
     return JSON.stringify(cloneBlocks(a)) === JSON.stringify(cloneBlocks(b));
   }
   function normalizeTitle(value) {
-    return String(value || '').trim() || '未命名笔记';
+    return String(value || '').trim() || '未命名剧本';
   }
 
   function blockLines(blocks) {
@@ -239,7 +239,7 @@
     const res = await fetch(CONFIG.dataUrl + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    if (!data || typeof data !== 'object' || !data.notes) throw new Error('notebook.json 格式无效');
+    if (!data || typeof data !== 'object' || !data.notes) throw new Error('剧本数据格式无效');
     return data;
   }
 
@@ -360,11 +360,11 @@
     el.deleteNoteBtn.disabled = !state.activeNoteId;
     const canCommand = Boolean(state.activeNoteId && note && !pending && state.webhookUrl);
     el.sendCommandBtn.disabled = !canCommand;
-    el.sendCommandBtn.title = !state.webhookUrl ? '请先在连接设置中配置 Webhook' : (!note ? '请先同步新建笔记' : '');
+    el.sendCommandBtn.title = !state.webhookUrl ? '请先在连接设置中配置 Webhook' : (!note ? '请先同步新建剧本' : '');
 
     if (state.remoteError) {
       el.syncBadge.className = 'sync-badge error';
-      el.syncBadge.textContent = '无法读取 notebook.json';
+      el.syncBadge.textContent = '无法读取剧本数据';
     } else if (pending) {
       el.syncBadge.className = 'sync-badge pending';
       el.syncBadge.textContent = '等待工作流发布';
@@ -391,14 +391,14 @@
     if (!ids.length) {
       const empty = document.createElement('div');
       empty.className = 'history-summary';
-      empty.textContent = '还没有笔记，点击上方新建。';
+      empty.textContent = '还没有剧本，点击上方新建。';
       el.noteList.appendChild(empty);
       return;
     }
     ids.forEach((noteId) => {
       const remote = getRemoteNote(noteId);
       const draft = state.drafts[noteId];
-      const title = draft && draft.title ? draft.title : (remote && remote.title) || '未命名笔记';
+      const title = draft && draft.title ? draft.title : (remote && remote.title) || '未命名剧本';
       const item = document.createElement('div');
       item.className = 'note-item' + (noteId === state.activeNoteId ? ' active' : '');
       item.dataset.id = noteId;
@@ -632,21 +632,21 @@
     const draft = state.drafts[noteId];
     const remote = getRemoteNote(noteId);
     if (draft) {
-      state.title = draft.title || (remote && remote.title) || '未命名笔记';
+      state.title = draft.title || (remote && remote.title) || '未命名剧本';
       state.baseTitle = draft.base_title !== undefined ? draft.base_title : ((remote && remote.title) || '');
       state.blocks = cloneBlocks(draft.blocks);
       state.baseBlocks = cloneBlocks(draft.base_blocks || (remote ? remote.blocks : []));
       state.baseRev = Number(draft.base_rev || 0);
       state.dirty = Boolean(draft.dirty);
     } else if (remote) {
-      state.title = remote.title || '未命名笔记';
+      state.title = remote.title || '未命名剧本';
       state.baseTitle = remote.title || '';
       state.blocks = cloneBlocks(remote.blocks);
       state.baseBlocks = cloneBlocks(remote.blocks);
       state.baseRev = Number(remote.rev || 0);
       state.dirty = false;
     } else {
-      state.title = '未命名笔记';
+      state.title = '未命名剧本';
       state.baseTitle = '';
       state.blocks = [];
       state.baseBlocks = [];
@@ -715,7 +715,7 @@
         renderNoteList();
         const remoteNow = getRemoteNote(noteId);
         if (noteId === state.activeNoteId && remoteNow) openConflictModal(noteId, remoteNow);
-        else toast('笔记同步冲突：' + (result.message || '请处理'));
+        else toast('剧本同步冲突：' + (result.message || '请处理'));
         return;
       }
 
@@ -735,7 +735,7 @@
         clearLocalDraft(noteId);
         if (state.activeNoteId === noteId) selectInitialNote();
         else { renderNoteList(); renderHistory(); updateBadges(); }
-        toast('笔记已删除');
+        toast('剧本已删除');
         return;
       }
 
@@ -760,7 +760,7 @@
       if (noteId === state.activeNoteId) {
         if (!submittedJson || currentJson === submittedJson) {
           state.blocks = cloneBlocks(remoteNow.blocks);
-          state.title = remoteNow.title || '未命名笔记';
+          state.title = remoteNow.title || '未命名剧本';
           state.baseBlocks = cloneBlocks(remoteNow.blocks);
           state.baseTitle = remoteNow.title || '';
           state.baseRev = remoteNow.rev;
@@ -772,7 +772,7 @@
           renderNoteList();
           renderHistory();
           updateBadges();
-          toast(pending.type === 'command' ? '智能体修改已应用，rev ' + remoteNow.rev : '已同步到记事本，rev ' + remoteNow.rev);
+          toast(pending.type === 'command' ? '智能体修改已应用，rev ' + remoteNow.rev : '已同步到剧本页，rev ' + remoteNow.rev);
         } else {
           draft.dirty = true;
           state.drafts[noteId] = draft;
@@ -818,7 +818,7 @@
         if (remote && !draft && !state.dirty) {
           if (blocksEqual(state.blocks, remote.blocks) === false || remote.rev !== state.baseRev) {
             state.blocks = cloneBlocks(remote.blocks);
-            state.title = remote.title || '未命名笔记';
+            state.title = remote.title || '未命名剧本';
             state.baseBlocks = cloneBlocks(remote.blocks);
             state.baseTitle = remote.title || '';
             state.baseRev = remote.rev;
@@ -826,7 +826,7 @@
             state.activeBlockId = state.blocks.length ? state.blocks[0].id : null;
             el.noteTitle.value = state.title;
             renderEditor();
-            if (!silent && oldRevision !== state.remoteRevision) toast('记事本已更新，rev ' + remote.rev);
+            if (!silent && oldRevision !== state.remoteRevision) toast('剧本页已更新，rev ' + remote.rev);
           }
         }
         if (!remote && !draft) {
@@ -841,7 +841,7 @@
     } catch (err) {
       state.remoteError = err && err.message ? err.message : String(err);
       updateBadges();
-      if (!silent) toast('读取 notebook.json 失败：' + state.remoteError);
+      if (!silent) toast('读取剧本数据失败：' + state.remoteError);
     }
   }
 
@@ -889,7 +889,7 @@
       note_id: state.activeNoteId,
       title: normalizeTitle(state.title),
       blocks: cloneBlocks(state.blocks),
-      summary: '页面新建笔记'
+      summary: '页面新建剧本'
     } : {
       request_id: requestId,
       action: 'save_blocks',
@@ -931,7 +931,7 @@
     }
     const remote = getRemoteNote(state.activeNoteId);
     if (!remote) {
-      toast('请先同步新建笔记，再发布智能体命令');
+      toast('请先同步新建剧本，再发布智能体命令');
       return;
     }
     if (Number(remote.rev) !== Number(state.baseRev)) {
@@ -941,7 +941,7 @@
     persistDraftNow();
     const targetBlock = state.blocks.find((b) => b.id === state.activeBlockId) || state.blocks[0];
     if (!targetBlock) {
-      toast('当前笔记还没有可修改的块');
+      toast('当前剧本还没有可修改的块');
       return;
     }
     const requestId = newId('req');
@@ -991,7 +991,7 @@
       localTitle: draft.title || (state.activeNoteId === noteId ? state.title : ''),
       remoteTitle: remoteNote.title || ''
     };
-    el.conflictText.textContent = '笔记《' + (remoteNote.title || '未命名笔记') + '》远端已到 rev ' + remoteNote.rev + '，你的本地草稿基于 rev ' + (draft.base_rev || 0) + '。请对比后选择处理方式。';
+    el.conflictText.textContent = '剧本《' + (remoteNote.title || '未命名剧本') + '》远端已到 rev ' + remoteNote.rev + '，你的本地草稿基于 rev ' + (draft.base_rev || 0) + '。请对比后选择处理方式。';
     renderDiff(el.conflictLocalDiff, baseBlocks, localBlocks, '（本地相对基线无差异）');
     renderDiff(el.conflictRemoteDiff, baseBlocks, remoteBlocks, '（远端相对基线无差异）');
     renderDiff(el.conflictMergedDiff, remoteBlocks, localBlocks, '（本地与远端一致）');
@@ -1017,7 +1017,7 @@
       renderNoteList();
       updateBadges();
     }
-    toast(remoteNow ? '已采用远端版本' : '远端已删除该笔记，已清除本地草稿');
+    toast(remoteNow ? '已采用远端版本' : '远端已删除该剧本，已清除本地草稿');
   }
 
   async function conflictOverwriteLocal() {
@@ -1090,7 +1090,7 @@
       return;
     }
     const remote = getRemoteNote(noteId);
-    const title = state.title || (remote && remote.title) || '未命名笔记';
+    const title = state.title || (remote && remote.title) || '未命名剧本';
     if (!window.confirm('确定删除「' + title + '」吗？')) return;
     if (!remote) {
       clearLocalDraft(noteId);
@@ -1099,7 +1099,7 @@
       return;
     }
     if (!state.webhookUrl) {
-      toast('需要先配置 Webhook 才能删除记事本中的笔记');
+      toast('需要先配置 Webhook 才能删除剧本页中的剧本');
       return;
     }
     const requestId = newId('req');
@@ -1108,7 +1108,7 @@
       action: 'delete_note',
       note_id: noteId,
       base_rev: remote.rev,
-      summary: '删除笔记'
+      summary: '删除剧本'
     };
     setPending(noteId, {
       request_id: requestId,
@@ -1140,7 +1140,7 @@
   function createNewNote() {
     const title = normalizeTitle(el.newNoteTitleInput.value);
     if (!String(el.newNoteTitleInput.value || '').trim()) {
-      toast('请输入笔记标题');
+      toast('请输入剧本标题');
       return;
     }
     const noteId = newId('note');
@@ -1162,7 +1162,7 @@
     closeNewNoteModal();
     loadNote(noteId);
     persistDraftNow();
-    toast('已创建本地笔记，编辑后点击「同步到记事本」');
+    toast('已创建本地剧本，编辑后点击「同步到剧本页」');
   }
 
   function renderActivity() {
@@ -1315,7 +1315,7 @@
     if (!item) return;
     const remote = getRemoteNote(state.activeNoteId);
     if (!remote) {
-      toast('请先同步当前笔记，再恢复历史版本');
+      toast('请先同步当前剧本，再恢复历史版本');
       return;
     }
     state.blocks = cloneBlocks(item.blocks);
@@ -1331,7 +1331,7 @@
     addLocalHistory('恢复历史版本 ' + (item.kind === 'remote' ? 'r' + item.rev : '本地草稿'));
     renderHistory();
     updateBadges();
-    toast('已把历史版本载入为本地草稿；点击「同步到记事本」生成新版本');
+    toast('已把历史版本载入为本地草稿；点击「同步到剧本页」生成新版本');
   }
 
   function loadSetup() {
@@ -1417,7 +1417,7 @@
     });
     el.newNoteModal.addEventListener('click', (event) => { if (event.target === el.newNoteModal) closeNewNoteModal(); });
 
-    el.syncBadge.title = '点击立即刷新 notebook.json';
+    el.syncBadge.title = '点击立即刷新剧本数据';
     el.syncBadge.style.cursor = 'pointer';
     el.syncBadge.addEventListener('click', () => { loadRemote(false); });
     el.setupBtn.addEventListener('click', openSetupModal);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI 记事本 · 编剧协作记事本</title>
+  <title>剧本智能体 · 静态剧本工作区</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -12,12 +12,12 @@
     <div class="brand">
       <div class="brand-logo">N</div>
       <div>
-        <div class="brand-title">AI 记事本</div>
-        <div class="brand-sub">AI 写作记事本</div>
+        <div class="brand-title">剧本智能体</div>
+        <div class="brand-sub">剧本协作工作区</div>
       </div>
     </div>
-    <button id="newNoteBtn" class="btn primary wide" type="button">＋ 新建笔记</button>
-    <div class="side-label">笔记列表</div>
+    <button id="newNoteBtn" class="btn primary wide" type="button">＋ 新建剧本</button>
+    <div class="side-label">剧本列表</div>
     <div id="noteList" class="note-list"></div>
     <div class="sidebar-foot">
       <div id="syncBadge" class="sync-badge wait">连接中</div>
@@ -27,7 +27,7 @@
 
   <main class="workspace">
     <header class="topbar">
-      <input id="noteTitle" class="title-input" placeholder="笔记标题" autocomplete="off">
+      <input id="noteTitle" class="title-input" placeholder="剧本标题" autocomplete="off">
       <div class="top-meta">
         <span id="revBadge" class="rev-badge">rev -</span>
         <span id="draftBadge" class="draft-badge hidden">本地草稿</span>
@@ -35,8 +35,8 @@
       </div>
       <div class="top-actions">
         <button id="saveDraftBtn" class="btn ghost" type="button">保存草稿</button>
-        <button id="syncBtn" class="btn primary" type="button">同步到记事本</button>
-        <button id="deleteNoteBtn" class="btn ghost danger" type="button">删除笔记</button>
+        <button id="syncBtn" class="btn primary" type="button">同步到剧本页</button>
+        <button id="deleteNoteBtn" class="btn ghost danger" type="button">删除剧本</button>
       </div>
     </header>
 
@@ -58,7 +58,7 @@
       <span id="wordCount" class="word-count">0 字</span>
     </div>
 
-    <section id="editor" class="editor" aria-label="记事本编辑区"></section>
+    <section id="editor" class="editor" aria-label="剧本编辑区"></section>
 
     <section class="assistant-bar">
       <div class="assistant-head">
@@ -89,13 +89,13 @@
     <div id="pane-chat" class="pane">
       <div id="chatSetup" class="chat-setup">
         <div class="setup-kicker">Dify Agent</div>
-        <h3>接入编剧智能体</h3>
+        <h3>接入剧本智能体</h3>
         <p>在 Dify 发布 Agent 后，复制嵌入网站 iframe 的 src 地址粘贴到这里。</p>
         <input id="chatUrlInput" type="url" placeholder="https://udify.app/agent/..." autocomplete="off">
         <button id="chatUrlSave" class="btn primary" type="button">加载 Agent</button>
       </div>
-      <iframe id="chatFrame" class="chat-frame hidden" title="编剧智能体" allow="microphone; clipboard-write"></iframe>
-      <div class="pane-hint">Agent 的创作结果会直接写入左侧记事本，这里只显示操作回执。</div>
+      <iframe id="chatFrame" class="chat-frame hidden" title="剧本智能体" allow="microphone; clipboard-write"></iframe>
+      <div class="pane-hint">剧本智能体的修改会直接写入左侧剧本页，这里只显示操作回执。</div>
     </div>
 
     <div id="pane-activity" class="pane hidden">
@@ -104,7 +104,7 @@
     </div>
 
     <div id="pane-history" class="pane hidden">
-      <div class="panel-head">版本历史 · 当前笔记</div>
+      <div class="panel-head">版本历史 · 当前剧本</div>
       <div id="historyList" class="history-list"></div>
       <div class="history-detail">
         <div class="panel-subhead" id="historyDetailTitle">选择一个版本查看 diff</div>
@@ -135,8 +135,8 @@
 
 <div id="newNoteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="newNoteTitleLabel">
   <div class="modal-card">
-    <h3 id="newNoteTitleLabel">新建笔记</h3>
-    <p>输入笔记标题，创建后可以先在本地编辑，再同步到记事本。</p>
+    <h3 id="newNoteTitleLabel">新建剧本</h3>
+    <p>输入剧本标题，创建后可以先在本地编辑，再同步到剧本页。</p>
     <input id="newNoteTitleInput" type="text" maxlength="80" placeholder="例如：新场景草稿" autocomplete="off">
     <div class="modal-actions">
       <button id="newNoteCancel" class="btn ghost" type="button">取消</button>
