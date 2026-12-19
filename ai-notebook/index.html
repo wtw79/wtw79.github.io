@@ -1,0 +1,174 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 记事本 · Copilot Notebook</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">N</div>
+      <div>
+        <div class="brand-title">AI 记事本</div>
+        <div class="brand-sub">Copilot Notebook</div>
+      </div>
+    </div>
+    <button id="newNoteBtn" class="btn primary wide" type="button">＋ 新建笔记</button>
+    <div class="side-label">笔记列表</div>
+    <div id="noteList" class="note-list"></div>
+    <div class="sidebar-foot">
+      <div id="syncBadge" class="sync-badge wait">连接中</div>
+      <button id="setupBtn" class="btn ghost wide" type="button">连接设置</button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <input id="noteTitle" class="title-input" placeholder="笔记标题" autocomplete="off">
+      <div class="top-meta">
+        <span id="revBadge" class="rev-badge">rev -</span>
+        <span id="draftBadge" class="draft-badge hidden">本地草稿</span>
+        <span id="conflictBadge" class="conflict-badge hidden">存在冲突</span>
+      </div>
+      <div class="top-actions">
+        <button id="saveDraftBtn" class="btn ghost" type="button">保存草稿</button>
+        <button id="syncBtn" class="btn primary" type="button">同步到记事本</button>
+        <button id="deleteNoteBtn" class="btn ghost danger" type="button">删除笔记</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <span class="toolbar-label">当前块</span>
+      <select id="blockTypeSelect" aria-label="块类型">
+        <option value="scene_heading">场景标题</option>
+        <option value="action">动作描述</option>
+        <option value="dialogue">人物对白</option>
+        <option value="narration">旁白</option>
+        <option value="note">批注 / 设定</option>
+      </select>
+      <button id="addBlockBtn" class="btn ghost small" type="button">＋ 插入块</button>
+      <button id="deleteBlockBtn" class="btn ghost small" type="button">删除当前块</button>
+      <span class="toolbar-sep"></span>
+      <button id="undoBtn" class="btn ghost small" type="button">撤销</button>
+      <button id="redoBtn" class="btn ghost small" type="button">重做</button>
+      <span class="toolbar-spacer"></span>
+      <span id="wordCount" class="word-count">0 字</span>
+    </div>
+
+    <section id="editor" class="editor" aria-label="记事本编辑区"></section>
+
+    <section class="copilot-bar">
+      <div class="copilot-head">
+        <span class="copilot-title">Copilot 命令</span>
+        <span id="scopeChip" class="scope-chip">作用范围：当前块</span>
+        <span id="pendingChip" class="pending-chip hidden">等待工作流发布</span>
+      </div>
+      <div class="copilot-row">
+        <input id="commandInput" type="text" placeholder="输入指令，例如：把这段对白改得更克制，保留潜台词" autocomplete="off">
+        <button id="sendCommandBtn" class="btn primary" type="button">执行</button>
+      </div>
+      <div class="quick-row">
+        <button type="button" data-command="改写这段，让语气更克制，保留潜台词">改写</button>
+        <button type="button" data-command="扩写这段，补充动作和细节，但不要新增主线">扩写</button>
+        <button type="button" data-command="压缩这段，保留关键信息">压缩</button>
+        <button type="button" data-command="续写下一段，保持当前人物口吻和节奏">续写</button>
+      </div>
+    </section>
+  </main>
+
+  <aside class="right-panel">
+    <div class="tabs">
+      <button class="tab active" data-tab="chat" type="button">Agent</button>
+      <button class="tab" data-tab="activity" type="button">操作记录</button>
+      <button class="tab" data-tab="history" type="button">版本历史</button>
+    </div>
+
+    <div id="pane-chat" class="pane">
+      <div id="chatSetup" class="chat-setup">
+        <div class="setup-kicker">Dify Agent</div>
+        <h3>接入编剧智能体</h3>
+        <p>在 Dify 发布 Agent 后，复制嵌入网站 iframe 的 src 地址粘贴到这里。</p>
+        <input id="chatUrlInput" type="url" placeholder="https://udify.app/agent/..." autocomplete="off">
+        <button id="chatUrlSave" class="btn primary" type="button">加载 Agent</button>
+      </div>
+      <iframe id="chatFrame" class="chat-frame hidden" title="编剧智能体" allow="microphone; clipboard-write"></iframe>
+      <div class="pane-hint">Agent 的创作结果会直接写入左侧记事本，这里只显示操作回执。</div>
+    </div>
+
+    <div id="pane-activity" class="pane hidden">
+      <div class="panel-head">最近操作</div>
+      <div id="activityList" class="activity-list"></div>
+    </div>
+
+    <div id="pane-history" class="pane hidden">
+      <div class="panel-head">版本历史 · 当前笔记</div>
+      <div id="historyList" class="history-list"></div>
+      <div class="history-detail">
+        <div class="panel-subhead" id="historyDetailTitle">选择一个版本查看 diff</div>
+        <div id="historyDiff" class="diff-view"></div>
+        <button id="restoreRevBtn" class="btn ghost small hidden" type="button">把此版本载入为草稿</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<div id="setupModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+  <div class="modal-card">
+    <h3 id="setupTitle">连接设置</h3>
+    <p>页面不保存任何 Dify Knowledge API Key。这里只填写 Dify 工作流 Webhook 地址和 Agent 嵌入地址。</p>
+    <label class="field-label" for="webhookUrlInput">Dify Webhook Trigger 地址</label>
+    <input id="webhookUrlInput" type="url" placeholder="https://.../triggers/webhook/..." autocomplete="off">
+    <label class="field-label" for="setupChatInput">Agent WebApp iframe 地址</label>
+    <input id="setupChatInput" type="url" placeholder="https://udify.app/agent/..." autocomplete="off">
+    <p class="modal-note">配置保存在当前浏览器 localStorage，不会写入页面源码。</p>
+    <div class="modal-actions">
+      <button id="setupCancel" class="btn ghost" type="button">取消</button>
+      <button id="setupSave" class="btn primary" type="button">保存配置</button>
+    </div>
+  </div>
+</div>
+
+<div id="newNoteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="newNoteTitleLabel">
+  <div class="modal-card">
+    <h3 id="newNoteTitleLabel">新建笔记</h3>
+    <p>输入笔记标题，创建后可以先在本地编辑，再同步到记事本。</p>
+    <input id="newNoteTitleInput" type="text" maxlength="80" placeholder="例如：新场景草稿" autocomplete="off">
+    <div class="modal-actions">
+      <button id="newNoteCancel" class="btn ghost" type="button">取消</button>
+      <button id="newNoteCreate" class="btn primary" type="button">创建</button>
+    </div>
+  </div>
+</div>
+
+<div id="conflictModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="conflictTitle">
+  <div class="modal-card wide-card">
+    <h3 id="conflictTitle">发现版本冲突</h3>
+    <p id="conflictText">远端版本已经变化。你可以对比本地、基线和远端版本后决定如何处理。</p>
+    <div class="diff-block">
+      <div class="diff-label">本地相对基线（我的修改）</div>
+      <div id="conflictLocalDiff" class="diff-view"></div>
+    </div>
+    <div class="diff-block">
+      <div class="diff-label">远端相对基线（知识库最新修改）</div>
+      <div id="conflictRemoteDiff" class="diff-view"></div>
+    </div>
+    <div class="diff-block">
+      <div class="diff-label">本地与远端差异</div>
+      <div id="conflictMergedDiff" class="diff-view"></div>
+    </div>
+    <div class="modal-actions">
+      <button id="conflictClose" class="btn ghost" type="button">稍后处理</button>
+      <button id="conflictAdoptRemote" class="btn ghost" type="button">采用远端版本</button>
+      <button id="conflictOverwrite" class="btn primary" type="button">用本地覆盖远端</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>
