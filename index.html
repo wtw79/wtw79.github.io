@@ -3,14 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- 把下面 title / description 里的 wtw79 换成你的真实姓名 -->
-<title>wtw79 · 个人主页</title>
-<meta name="description" content="wtw79 的个人主页。在校大学生，朝 FDE 方向，做能真正跑起来的东西。作品集与技能栈。">
+<title>剧本智能体 · wtw79</title>
+<meta name="description" content="剧本智能体：面向影视、短剧与短视频剧本创作的 AI 编剧工作台。对话改稿、工作流工具与版本记录。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="assets/img/about-art.png">
-<link rel="preload" as="image" href="assets/img/work-auction.png">
 <style>
   /* ================= Design Tokens ================= */
   :root{
@@ -150,13 +147,14 @@
   .work-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:44px;box-shadow:var(--shadow-1);margin-bottom:28px;transition:transform .3s var(--ease-spring),box-shadow .3s,border-color .3s}
   .work-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-2);border-color:var(--line-strong)}
 
-  /* 作品集：法槌图作整区背景（暗色编辑风，内容浮于其上） */
-  #works{position:relative}
-  #works::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,13,16,.78) 0%,rgba(11,13,16,.9) 100%),url('assets/img/work-cover.jpg') center/cover no-repeat}
-  #works>*{position:relative;z-index:1}
+  /* 智能体：单作品展示区 */
+  #agent{position:relative;padding:36px 0 104px}
+  #agent::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(780px 360px at 82% 0%,rgba(143,227,194,.08),transparent 68%)}
+  #agent>*{position:relative;z-index:1}
   .work-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
   .work-brand{display:flex;align-items:center;gap:20px}
   .work-logo{width:62px;height:62px;flex-shrink:0;border-radius:16px;box-shadow:var(--shadow-1)}
+  .agent-mark{width:62px;height:62px;flex-shrink:0;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#8FE3C2,#4E8D7A 62%,#17241F);color:#0B0D10;font-family:var(--font-display);font-size:30px;font-weight:700;box-shadow:var(--shadow-1)}
   .work-badge{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.07em;color:var(--accent-ink);background:var(--accent-soft);padding:6px 13px;border-radius:999px;text-transform:uppercase}
   .work-head h3{font-family:var(--font-display);font-size:28px;font-weight:700;margin:14px 0 6px;line-height:1.25}
   .work-head .sub{color:var(--muted);font-size:14.5px}
@@ -253,13 +251,10 @@
 <!-- ===================== 导航 ===================== -->
 <header class="nav" id="nav">
   <div class="container nav-inner">
-    <!-- 把 wtw79 换成你的名字 -->
     <a href="#top" class="brand"><span class="dot"></span>wtw79</a>
     <nav class="nav-links" id="navLinks">
-      <a href="#about">关于</a>
-      <a href="#works">作品</a>
-      <a href="#skills">技能</a>
-      <a href="#contact">联系</a>
+      <a href="#agent">智能体</a>
+      <a href="https://github.com/wtw79" target="_blank" rel="noopener">GitHub</a>
     </nav>
     <button class="nav-toggle" id="navToggle" aria-label="菜单"><span></span><span></span><span></span></button>
   </div>
@@ -270,127 +265,46 @@
 <!-- ===================== Hero ===================== -->
 <section class="hero">
   <div id="heroWaves" aria-hidden="true"></div>
-  <div id="heroParallax" aria-hidden="true"></div>
   <div class="container hero-inner">
-    <span class="pill reveal">Personal Site · 个人主页</span>
-    <!-- 大标题：可替换为你的名字，或保留 wtw79 作为个人品牌 -->
-    <h1 class="reveal">你好，我是 <span class="name">wtw79</span></h1>
-    <p class="lead reveal">思想的巨人若是行动的矮子，我耻；行动的蛮牛若是思想的荒漠，我惧。不陷于纸上谈兵，不流于镜花水月。想把自己推到真实世界里去。就像 AI，价值不在它本身，在它能不能解决具体人的具体问题。</p>
+    <span class="pill reveal">AI Agent · 智能体</span>
+    <h1 class="reveal">剧本<span class="name">智能体</span></h1>
+    <p class="lead reveal">面向影视、短剧与短视频剧本创作的 AI 编剧工作台。在对话里完成构思、续写与改稿，修改通过工作流工具写回剧本页，而不只是留在聊天框里。</p>
     <div class="hero-cta reveal">
-      <a href="#works" class="btn btn-primary">查看作品 →</a>
-      <a href="#contact" class="btn btn-ghost">联系我</a>
+      <a href="ai-notebook/" class="btn btn-primary">进入工作台 ↗</a>
+      <a href="#agent" class="btn btn-ghost">了解项目</a>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><span>Scroll</span><span class="line"></span></div>
 </section>
 
-<!-- ===================== 关于我 ===================== -->
-<section id="about">
-  <div class="container">
-    <div class="about-body reveal">
-      <div class="eyebrow">01 · About 关于我</div>
-        <h3>在校，正在摸索自己的方向</h3>
-        <p>我是 <span class="hl">wtw79</span>，软件技术专业在校大学生。专业之内，沿着常规路径前进，从语法到框架，从数据库到工程结构。专业之外，在学习 AI，补全知识体系的完整轮廓：LLM、神经网络、操作系统、网络安全。未来希望朝向 FDE（前沿部署工程师）迈进。</p>
-      </div>
-  </div>
-</section>
-
-<!-- ===================== 作品集 ===================== -->
-<section id="works">
+<!-- ===================== 智能体 ===================== -->
+<section id="agent">
   <div class="container">
     <div class="sec-head reveal">
-      <div class="eyebrow">02 · Works 作品集</div>
-      <h2 class="sec-title">我做过什么</h2>
+      <div class="eyebrow">01 · Agent 智能体</div>
+      <h2 class="sec-title">一个会写剧本的智能体</h2>
     </div>
-  </div>
 
-  <div class="container">
-    <!-- ===== 核心作品：拍卖竞价显示系统（概括） ===== -->
     <div class="work-card reveal">
       <div class="work-head">
         <div class="work-brand">
-          <img class="work-logo" src="assets/img/auction-logo.svg" alt="拍卖竞价显示系统 Logo">
+          <div class="agent-mark" aria-hidden="true">剧</div>
           <div>
-            <span class="work-badge">核心作品 · 2026 起重构 · 脱离原 WPF</span>
-            <h3>拍卖竞价显示系统</h3>
-            <div class="sub">面向拍卖会现场的信息展示与竞价管理工具 · React + Electron 桌面应用</div>
+            <span class="work-badge">AI Agent · 编剧协作</span>
+            <h3>剧本智能体</h3>
+            <div class="sub">面向影视、短剧与短视频剧本创作</div>
           </div>
         </div>
         <div class="work-links">
-          <a href="works/auction-system.html">查看详情 ↗</a>
-          <a href="https://wtw79.github.io/pm_Web_App_Showcase/" target="_blank" rel="noopener">在线演示 ↗</a>
+          <a href="ai-notebook/">打开工作台 ↗</a>
         </div>
       </div>
-      <p class="work-desc">一个面向拍卖现场的竞价显示系统：标的管理、大屏投屏、实时竞价、成交归档，一站式完成"从开场到落槌"的全过程。2026 年脱离原 WPF 版重构，借鉴原系统的部分产品逻辑，开发成 Web 应用的初级企业系统。</p>
+      <p class="work-desc">把编剧的工作流放进一个对话式工作台：与 Agent 沟通构思、续写和改稿，修改通过工作流工具写入剧本页；块级编辑、版本历史与冲突处理，让每一次改稿都有迹可循。</p>
       <div class="chips" style="margin-top:22px">
-        <span class="chip">标的管理</span>
-        <span class="chip">大屏投屏</span>
-        <span class="chip">实时竞价</span>
-        <span class="chip">成交归档</span>
-        <span class="chip">本地留档</span>
-      </div>
-    </div>
-
-    <!-- ===== 其他作品占位（把你的其他作品填进来） ===== -->
-    <div class="work-empty reveal" style="border:1.5px dashed var(--line-strong);border-radius:var(--radius);padding:46px;background:repeating-linear-gradient(45deg,transparent,transparent 14px,var(--surface-2) 14px,var(--surface-2) 15px);text-align:center">
-      <div style="font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase">Your Work · 待添加</div>
-      <h3 style="font-family:var(--font-display);font-size:22px;margin:12px 0 8px;color:var(--ink-2)">你的其他作品</h3>
-      <p style="color:var(--muted);font-size:14.5px;max-width:440px;margin:0 auto;line-height:1.7">在这里复制上面的作品卡结构，添加你的第二个、第三个作品——名称、一句话简介、功能要点、链接即可。</p>
-    </div>
-  </div>
-</section>
-
-<!-- ===================== 技能 / 技术栈 ===================== -->
-<section id="skills">
-  <div class="container">
-    <div class="sec-head reveal">
-      <div class="eyebrow">03 · Skills 技能栈</div>
-      <h2 class="sec-title">我能做什么</h2>
-      <p class="sec-sub">技术、工具和正在学的方向，都是做这套系统时一点点练出来的。</p>
-    </div>
-    <div class="skill-groups">
-      <div class="skill-group reveal">
-        <h4><span class="bar"></span>技术栈</h4>
-        <div class="chips">
-          <span class="chip">React</span>
-          <span class="chip">Electron</span>
-          <span class="chip">Vite</span>
-          <span class="chip">TypeScript</span>
-          <span class="chip">WPF / .NET 8</span>
-        </div>
-      </div>
-      <div class="skill-group reveal">
-        <h4><span class="bar"></span>工具与集成</h4>
-        <div class="chips">
-          <span class="chip">Excel 导入导出</span>
-          <span class="chip">PDF 渲染</span>
-          <span class="chip">多屏投屏</span>
-          <span class="chip">SQLite 本地持久化</span>
-          <span class="chip">单文件打包</span>
-        </div>
-      </div>
-      <div class="skill-group reveal">
-        <h4><span class="bar"></span>在学方向</h4>
-        <div class="chips">
-          <span class="chip">数据结构与算法</span>
-          <span class="chip">Python</span>
-          <span class="chip">LLM 应用</span>
-          <span class="chip">业务建模</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===================== 联系 ===================== -->
-<section id="contact">
-  <div class="container">
-    <div class="contact reveal">
-      <div class="eyebrow">04 · Contact 联系</div>
-      <p>无论你是企业、行业从业者，还是对方案感兴趣的朋友，都欢迎交流。</p>
-      <div class="contact-cta">
-        <a href="mailto:2126375623@qq.com" class="btn btn-primary">✉️ 发邮件</a>
-        <a href="https://github.com/wtw79" target="_blank" rel="noopener" class="btn btn-ghost">GitHub ↗</a>
+        <span class="chip">Dify Agent</span>
+        <span class="chip">工作流工具</span>
+        <span class="chip">块级改稿</span>
+        <span class="chip">版本历史</span>
       </div>
     </div>
   </div>
@@ -399,20 +313,15 @@
 <!-- ===================== 页脚 ===================== -->
 <footer>
   <div class="container foot-inner">
-    <!-- 把 wtw79 换成你的名字 -->
     <div>© <span id="year">2026</span> wtw79</div>
     <div>
       <a href="https://github.com/wtw79" target="_blank" rel="noopener">GitHub</a>
-      &nbsp;·&nbsp;
-      <a href="mailto:2126375623@qq.com">Email</a>
     </div>
   </div>
 </footer>
 
 <script src="assets/js/gradient-waves.js"></script>
-<script src="assets/js/parallax-hero-images.js"></script>
 <script src="assets/js/glow-cursor.js"></script>
-<script src="assets/js/scroll-expand.js"></script>
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -455,7 +364,7 @@
       }
     });
   }, {threshold:0.4});
-  ['about','works','skills','contact'].forEach(id => { const s = document.getElementById(id); if (s) spy.observe(s); });
+  ['agent'].forEach(id => { const s = document.getElementById(id); if (s) spy.observe(s); });
 
   // GlowCursor —— 发光光标尾迹（React Bits 原生 WebGL 移植，光效调小调细）
   (function(){
@@ -508,24 +417,6 @@
       parallaxStrength: 0.4,
       grain: true,
       grainIntensity: 0.03
-    });
-  })();
-
-  // ParallaxHeroImages —— 鼠标视差漂浮图（React Bits / Aceternity 原生移植）
-  (function(){
-    const el = document.getElementById('heroParallax');
-    if(!el || !window.ParallaxHeroImages) return;
-    window.__heroParallax = ParallaxHeroImages(el, {
-      images: [
-        'assets/img/project-screen.jpg',
-        'assets/img/project-console.png',
-        'assets/img/project-settings.png',
-        'assets/img/work-cover.jpg',
-        'assets/img/work-auction.png',
-        'assets/img/about-art.png'
-      ],
-      variant: 'default',
-      maxOffset: 40
     });
   })();
 
