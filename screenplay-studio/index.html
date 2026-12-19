@@ -91,7 +91,19 @@
     </div>
   </header>
   <div class="agent-window-body">
-    <iframe id="agentFrame" class="agent-iframe" title="剧本智能体对话" allow="fullscreen;microphone;clipboard-write"></iframe>
+    <div id="agentChat" class="agent-chat">
+      <div id="agentMessages" class="agent-messages" aria-live="polite">
+        <div id="agentChatEmpty" class="agent-chat-empty">
+          <div class="agent-chat-empty-icon">🎬</div>
+          <div class="agent-chat-empty-title">剧本智能体</div>
+          <div class="agent-chat-empty-sub">可以直接发消息，或在静态页点击「提交给 Agent」自动启动对话。</div>
+        </div>
+      </div>
+      <form id="agentForm" class="agent-composer">
+        <textarea id="agentInput" class="agent-input" rows="1" placeholder="给剧本智能体发消息…"></textarea>
+        <button id="agentSendBtn" class="agent-send-btn" type="submit" title="发送">发送</button>
+      </form>
+    </div>
   </div>
   <div class="agent-resize-edge n" data-resize="n" aria-hidden="true"></div>
   <div class="agent-resize-edge s" data-resize="s" aria-hidden="true"></div>

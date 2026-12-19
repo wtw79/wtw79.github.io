@@ -76,7 +76,11 @@
     agentMinBtn: $('agentMinBtn'),
     agentMaxBtn: $('agentMaxBtn'),
     agentCloseBtn: $('agentCloseBtn'),
-    agentFrame: $('agentFrame'),
+    agentChat: $('agentChat'),
+    agentMessages: $('agentMessages'),
+    agentForm: $('agentForm'),
+    agentInput: $('agentInput'),
+    agentSendBtn: $('agentSendBtn'),
     agentResizeHandles: Array.from(document.querySelectorAll('.agent-resize-edge, .agent-resize-corner'))
   };
 
@@ -96,6 +100,8 @@
     agentRunning: false,
     agentError: '',
     agentWin: { left: 0, top: 0, width: 420, height: 620, maximized: false },
+    agentPassport: '',
+    agentHistoryLoaded: false,
     settingsResetArmed: false,
     settingsResetTimer: null,
     undoStack: [],
@@ -1230,48 +1236,24 @@
       renderProjectList();
       closeSubmitModal();
       state.agentError = '';
-      state.agentRunning = true;
       updateBadges();
       showToast('已提交，正在通知 Agent 启动对话…');
       setAgentWindowStatus('正在启动对话…');
-      openDifyEmbedConversation('', false).catch(() => {});
+      const targetDocTitle = target && target.doc_title ? String(target.doc_title).trim() : '';
+      const fallbackTitle = normalizeTitle(state.activeTitle || '未命名剧本');
+      const displayTarget = targetDocTitle
+        ? (targetDocTitle.includes('《') ? targetDocTitle : '《' + targetDocTitle + '》')
+        : '《' + fallbackTitle + '》';
+      const naturalQuery = '我刚在静态剧本页提交了一版' + displayTarget + '的稿子，请按我写的说明处理；有需要确认的地方直接问我。';
       console.info('[screenplay] 提交箱已写入，开始自动启动 Agent 对话', submissionId);
-      startAgentForSubmission(submissionId, target).then((result) => {
-        if (!result.ok) {
-          state.agentRunning = false;
-          state.agentError = result.message || '启动失败';
-          updateBadges();
-          setAgentWindowStatus('启动失败', true);
-          if (el.agentWindowStatus) el.agentWindowStatus.title = state.agentError;
-          showToast('已写入提交箱；自动启动 Agent 对话失败：' + state.agentError);
-        } else {
-          showToast('Agent 对话已启动。');
-        }
-      }).catch((err) => {
-        state.agentRunning = false;
-        state.agentError = err && err.message ? err.message : String(err);
-        updateBadges();
-        setAgentWindowStatus('启动失败', true);
-        if (el.agentWindowStatus) el.agentWindowStatus.title = state.agentError;
-        showToast('已写入提交箱；自动启动 Agent 对话失败：' + state.agentError);
-      });
+      sendAgentMessage(naturalQuery, { newConversation: true }).then((ok) => {
+        if (ok) showToast('Agent 对话已启动。');
+      }).catch(() => {});
     } catch (err) {
       showToast('提交失败：' + (err && err.message ? err.message : String(err)));
     } finally {
       el.submitConfirm.disabled = false;
     }
-  }
-
-  async function encodeSysVar(value) {
-    if (typeof CompressionStream === 'undefined') return '';
-    const cs = new CompressionStream('gzip');
-    const writer = cs.writable.getWriter();
-    writer.write(new TextEncoder().encode(String(value)));
-    writer.close();
-    const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
-    let binary = '';
-    for (let i = 0; i < compressed.length; i++) binary += String.fromCharCode(compressed[i]);
-    return btoa(binary);
   }
 
   function getEmbedApiConfig() {
@@ -1392,48 +1374,281 @@
     saveAgentWindowPrefs();
   }
 
-  async function ensureAgentFrameLoaded() {
-    if (!el.agentFrame) return;
-    const current = el.agentFrame.src || '';
-    if (current && current !== 'about:blank') return;
-    setAgentWindowStatus('正在连接…');
-    await openDifyEmbedConversation(state.settings.agentConversationId || '', true);
+  function agentScrollToBottom() {
+    if (!el.agentMessages) return;
+    requestAnimationFrame(() => { el.agentMessages.scrollTop = el.agentMessages.scrollHeight; });
   }
 
-  async function openDifyEmbedConversation(conversationId, reloadIfSame) {
-    const cfg = window.difyChatbotConfig || {};
-    const token = String(cfg.token || '').trim();
-    if (!token || !el.agentFrame) return false;
-    const base = String(cfg.baseUrl || 'https://udify.app').trim().replace(/\/+$/, '');
-    const segment = String(cfg.routeSegment || 'chatbot').trim().replace(/^\/+|\/+$/g, '') || 'chatbot';
+  function agentShowEmpty(subText) {
+    if (!el.agentMessages) return;
+    el.agentMessages.replaceChildren();
+    const empty = document.createElement('div');
+    empty.className = 'agent-chat-empty';
+    const icon = document.createElement('div');
+    icon.className = 'agent-chat-empty-icon';
+    icon.textContent = '🎬';
+    const title = document.createElement('div');
+    title.className = 'agent-chat-empty-title';
+    title.textContent = '剧本智能体';
+    const sub = document.createElement('div');
+    sub.className = 'agent-chat-empty-sub';
+    sub.textContent = subText || '可以直接发消息，或在静态页点击「提交给 Agent」自动启动对话。';
+    empty.appendChild(icon);
+    empty.appendChild(title);
+    empty.appendChild(sub);
+    el.agentMessages.appendChild(empty);
+  }
+
+  function agentLeaveEmpty() {
+    if (!el.agentMessages) return;
+    const empty = el.agentMessages.querySelector('.agent-chat-empty');
+    if (empty) empty.remove();
+  }
+
+  function agentAppendMessage(role, text) {
+    if (!el.agentMessages) return { wrap: document.createElement('div'), bubble: document.createElement('div') };
+    agentLeaveEmpty();
+    const wrap = document.createElement('div');
+    wrap.className = 'agent-msg ' + role;
+    const bubble = document.createElement('div');
+    bubble.className = 'agent-msg-bubble';
+    bubble.textContent = text || '';
+    wrap.appendChild(bubble);
+    el.agentMessages.appendChild(wrap);
+    agentScrollToBottom();
+    return { wrap: wrap, bubble: bubble };
+  }
+
+  function resizeAgentInput() {
+    if (!el.agentInput) return;
+    el.agentInput.style.height = 'auto';
+    el.agentInput.style.height = Math.min(120, Math.max(38, el.agentInput.scrollHeight)) + 'px';
+  }
+
+  async function ensureAgentPassport(force) {
+    const app = getEmbedApiConfig();
+    if (!app) throw new Error('未找到 Dify Agent 配置');
+    if (!force && state.agentPassport) return { app: app, passport: state.agentPassport };
+    const endUserId = state.settings.endUserId || window.__SCREENPLAY_END_USER_ID__ || newId('web');
+    state.settings.endUserId = endUserId;
+    const res = await fetch(app.apiBase + '/passport?user_id=' + encodeURIComponent(endUserId), {
+      headers: { 'X-App-Code': app.token },
+      cache: 'no-store'
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).message || ''; } catch (_) {}
+      throw new Error('获取 Agent 访问凭证失败 HTTP ' + res.status + (detail ? '：' + detail : ''));
+    }
+    const data = await res.json();
+    if (!data || !data.access_token) throw new Error('Agent WebApp 未返回访问凭证');
+    state.agentPassport = data.access_token;
+    return { app: app, passport: state.agentPassport };
+  }
+
+  async function loadAgentHistory() {
+    const conversationId = String(state.settings.agentConversationId || '').trim();
+    if (!conversationId) {
+      agentShowEmpty();
+      return;
+    }
+    agentShowEmpty('正在加载历史对话…');
+    try {
+      const session = await ensureAgentPassport();
+      const res = await fetch(
+        session.app.apiBase + '/messages?conversation_id=' + encodeURIComponent(conversationId) + '&limit=50',
+        {
+          headers: { 'X-App-Code': session.app.token, 'X-App-Passport': session.passport },
+          cache: 'no-store'
+        }
+      );
+      if (res.status === 404 && state.settings.agentConversationId) {
+        state.settings.agentConversationId = '';
+        persistNow();
+        agentShowEmpty();
+        return;
+      }
+      if (!res.ok) {
+        agentShowEmpty('历史对话加载失败（HTTP ' + res.status + '），仍可直接发消息。');
+        return;
+      }
+      const data = await res.json();
+      const items = data && Array.isArray(data.data) ? data.data : [];
+      if (!items.length) {
+        agentShowEmpty();
+        return;
+      }
+      el.agentMessages.replaceChildren();
+      items.forEach((item) => {
+        const query = String(item.query || '').trim();
+        const answer = String(item.answer || '').trim();
+        const error = String(item.error || '').trim();
+        if (query) agentAppendMessage('user', query);
+        if (answer) agentAppendMessage('assistant', answer);
+        else if (error) agentAppendMessage('error', '上次处理出错：' + error);
+      });
+      if (!el.agentMessages.children.length) agentShowEmpty();
+      agentScrollToBottom();
+    } catch (err) {
+      agentShowEmpty('历史对话加载失败：' + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  async function ensureAgentChatInitialized() {
+    if (state.agentHistoryLoaded) return;
+    state.agentHistoryLoaded = true;
+    if (state.settings.agentConversationId) await loadAgentHistory();
+    else agentShowEmpty();
+  }
+
+  async function sendAgentMessage(text, options) {
+    const raw = String(text || '').trim();
+    if (!raw || state.agentRunning) return false;
+    const opts = options || {};
     showAgentWindow();
-    const params = new URLSearchParams();
-    if (state.settings.endUserId) {
-      const encodedUser = await encodeSysVar(state.settings.endUserId);
-      if (encodedUser) params.set('sys.user_id', encodedUser);
+    if (opts.newConversation) {
+      state.settings.agentConversationId = '';
+      persistNow();
+      agentShowEmpty();
+      state.agentHistoryLoaded = true;
+    } else if (!state.agentHistoryLoaded) {
+      state.agentHistoryLoaded = true;
     }
-    if (conversationId) {
-      const encodedConv = await encodeSysVar(conversationId);
-      if (encodedConv) params.set('sys.conversation_id', encodedConv);
+    state.agentError = '';
+    state.agentRunning = true;
+    updateBadges();
+    setAgentWindowStatus('正在回复…');
+    if (el.agentSendBtn) {
+      el.agentSendBtn.disabled = true;
+      el.agentSendBtn.textContent = '回复中';
     }
-    const targetUrl = base + '/' + segment + '/' + token + '?' + params.toString();
-    const current = el.agentFrame.src || '';
-    if (!conversationId && !reloadIfSame && current && current !== 'about:blank') {
-      // 提交时先保持当前对话，等自动启动拿到 conversation_id 再切换。
-      return true;
+    agentAppendMessage('user', raw);
+    const assistantMsg = agentAppendMessage('assistant', '正在思考…');
+    assistantMsg.wrap.classList.add('pending');
+    let answerText = '';
+    let toolText = '';
+    let errorMessage = '';
+    let usedAgentMessageEvent = false;
+    const appendAnswer = (chunk) => {
+      if (!chunk) return;
+      if (answerText && chunk.startsWith(answerText) && chunk.length > answerText.length) answerText = chunk;
+      else answerText += chunk;
+      updateAssistantText();
+    };
+    const updateAssistantText = () => {
+      if (answerText) assistantMsg.bubble.textContent = answerText;
+      else if (toolText) assistantMsg.bubble.textContent = '正在调用工具：' + toolText + '…';
+      else assistantMsg.bubble.textContent = '正在思考…';
+      agentScrollToBottom();
+    };
+    try {
+      const session = await ensureAgentPassport();
+      const endUserId = state.settings.endUserId || window.__SCREENPLAY_END_USER_ID__ || '';
+      const requestAgentReply = (conversationId) => fetch(session.app.apiBase + '/chat-messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Code': session.app.token,
+          'X-App-Passport': session.passport
+        },
+        body: JSON.stringify({
+          inputs: {},
+          query: raw,
+          response_mode: 'streaming',
+          conversation_id: conversationId || '',
+          user: endUserId
+        })
+      });
+      let res = await requestAgentReply(state.settings.agentConversationId || '');
+      if (res.status === 404 && state.settings.agentConversationId) {
+        state.settings.agentConversationId = '';
+        persistNow();
+        res = await requestAgentReply('');
+      }
+      if (!res.ok) {
+        let detail = '';
+        try { detail = (await res.json()).message || ''; } catch (_) {}
+        throw new Error('启动 Agent 对话失败 HTTP ' + res.status + (detail ? '：' + detail : ''));
+      }
+      if (!res.body || typeof res.body.getReader !== 'function') throw new Error('Agent 响应不支持流式读取');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let index;
+        while ((index = buffer.indexOf('\n\n')) >= 0) {
+          const chunk = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const lines = chunk.split('\n');
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line.startsWith('data:')) continue;
+            const dataText = line.slice(5).trim();
+            if (!dataText || dataText === '[DONE]') continue;
+            let event;
+            try { event = JSON.parse(dataText); } catch (_) { continue; }
+            if (event.conversation_id && !state.settings.agentConversationId) {
+              state.settings.agentConversationId = event.conversation_id;
+              persistNow();
+            }
+            if (event.event === 'agent_thought' && event.tool) {
+              const labels = event.tool_labels || {};
+              const info = labels[event.tool];
+              toolText = String((info && (info.label || info.name)) || event.tool);
+              updateAssistantText();
+            }
+            if (event.event === 'agent_message' && typeof event.answer === 'string') {
+              usedAgentMessageEvent = true;
+              appendAnswer(event.answer);
+            }
+            if (event.event === 'message' && !usedAgentMessageEvent && typeof event.answer === 'string') {
+              appendAnswer(event.answer);
+            }
+            if (event.event === 'message_end' && !answerText && typeof event.answer === 'string') {
+              answerText = event.answer;
+              updateAssistantText();
+            }
+            if (event.event === 'error') {
+              errorMessage = event.message || 'Agent 执行出错';
+            }
+          }
+        }
+      }
+    } catch (err) {
+      errorMessage = err && err.message ? err.message : String(err);
     }
-    if (reloadIfSame && current === targetUrl) {
-      el.agentFrame.src = 'about:blank';
-      await new Promise((resolve) => setTimeout(resolve, 40));
-      setAgentWindowStatus('正在刷新对话…');
-      el.agentFrame.src = targetUrl;
-      return true;
+    assistantMsg.wrap.classList.remove('pending');
+    if (errorMessage) {
+      state.agentError = errorMessage;
+      assistantMsg.wrap.classList.add('error');
+      assistantMsg.bubble.textContent = answerText
+        ? answerText + '\n\n[出错] ' + errorMessage
+        : '连接失败：' + errorMessage;
+      setAgentWindowStatus('对话失败', true);
+      if (el.agentWindowStatus) el.agentWindowStatus.title = errorMessage;
+      showToast('Agent 对话失败：' + errorMessage);
+    } else if (!answerText) {
+      state.agentError = 'Agent 未返回内容';
+      assistantMsg.wrap.classList.add('error');
+      assistantMsg.bubble.textContent = 'Agent 未返回内容';
+      setAgentWindowStatus('未返回内容', true);
+    } else {
+      state.agentError = '';
+      assistantMsg.bubble.textContent = answerText;
+      setAgentWindowStatus('已就绪');
     }
-    if (current !== targetUrl) {
-      setAgentWindowStatus(conversationId ? '正在打开对话…' : '正在连接…');
-      el.agentFrame.src = targetUrl;
+    state.agentRunning = false;
+    updateBadges();
+    if (el.agentSendBtn) {
+      el.agentSendBtn.disabled = false;
+      el.agentSendBtn.textContent = '发送';
     }
-    return true;
+    agentScrollToBottom();
+    if (el.agentInput && !el.agentWindow.classList.contains('hidden')) el.agentInput.focus();
+    return !errorMessage;
   }
 
   function bindAgentWindowUI() {
@@ -1441,7 +1656,8 @@
     el.agentBubble.addEventListener('click', async () => {
       if (el.agentWindow.classList.contains('hidden')) {
         showAgentWindow();
-        try { await ensureAgentFrameLoaded(); } catch (_) { setAgentWindowStatus('连接失败', true); }
+        try { await ensureAgentChatInitialized(); } catch (_) {}
+        setTimeout(() => { if (el.agentInput) el.agentInput.focus(); }, 60);
       } else {
         hideAgentWindow();
       }
@@ -1551,141 +1767,28 @@
     });
 
     window.addEventListener('resize', () => applyAgentWindowGeometry());
-    if (el.agentFrame) {
-      el.agentFrame.addEventListener('load', () => {
-        const src = el.agentFrame.src || '';
-        if (!src || src === 'about:blank') return;
-        setAgentWindowStatus(state.agentRunning ? 'Agent 正在处理…' : (state.agentError ? '连接异常' : '已连接'), !!state.agentError);
+    if (el.agentForm) {
+      el.agentForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (state.agentRunning) return;
+        const text = el.agentInput ? el.agentInput.value.trim() : '';
+        if (!text) return;
+        if (el.agentInput) { el.agentInput.value = ''; resizeAgentInput(); }
+        sendAgentMessage(text, { newConversation: false }).catch(() => {});
       });
+    }
+    if (el.agentInput) {
+      el.agentInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          if (state.agentRunning) return;
+          if (el.agentForm && typeof el.agentForm.requestSubmit === 'function') el.agentForm.requestSubmit();
+          else if (el.agentForm) el.agentForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+      });
+      el.agentInput.addEventListener('input', resizeAgentInput);
     }
     applyAgentWindowGeometry();
-  }
-
-  async function consumeAgentStream(res) {
-    let conversationId = '';
-    let errorMessage = '';
-    try {
-      if (!res.body || typeof res.body.getReader !== 'function') {
-        throw new Error('Agent 响应不支持流式读取');
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let index;
-        while ((index = buffer.indexOf('\n\n')) >= 0) {
-          const chunk = buffer.slice(0, index);
-          buffer = buffer.slice(index + 2);
-          const lines = chunk.split('\n');
-          for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-            if (!line.startsWith('data:')) continue;
-            const data = line.slice(5).trim();
-            if (!data || data === '[DONE]') continue;
-            try {
-              const event = JSON.parse(data);
-              if (!conversationId && event && event.conversation_id) {
-                conversationId = event.conversation_id;
-                state.settings.agentConversationId = conversationId;
-                persistNow();
-                console.info('[screenplay] Agent conversation_id:', conversationId);
-                setAgentWindowStatus('已连接，Agent 正在处理…');
-                openDifyEmbedConversation(conversationId, false).catch(() => {});
-              }
-              if (event && event.event === 'error') {
-                errorMessage = event.message || 'Agent 执行出错';
-              }
-            } catch (_) { /* ignore malformed chunk */ }
-          }
-        }
-      }
-    } catch (err) {
-      errorMessage = err && err.message ? err.message : String(err);
-    }
-    state.agentRunning = false;
-    if (errorMessage) state.agentError = errorMessage;
-    else if (!conversationId) state.agentError = 'Agent 响应未返回 conversation_id';
-    else state.agentError = '';
-    updateBadges();
-    if (conversationId) {
-      await openDifyEmbedConversation(conversationId, true).catch(() => {});
-    }
-    if (errorMessage) {
-      setAgentWindowStatus('处理异常', true);
-      if (el.agentWindowStatus) el.agentWindowStatus.title = errorMessage;
-    } else if (conversationId) {
-      setAgentWindowStatus('已就绪');
-    } else {
-      setAgentWindowStatus('未返回对话', true);
-    }
-    console.info('[screenplay] Agent stream finished', { conversationId: conversationId, error: errorMessage });
-    if (errorMessage) showToast('Agent 自动处理提示：' + errorMessage);
-    else if (conversationId) showToast('Agent 已处理完成，可在右下角对话继续。');
-    else showToast('Agent 未返回对话信息，请点击右下角对话按钮手动继续。');
-  }
-
-  async function startAgentForSubmission(submissionId, target) {
-    const app = getEmbedApiConfig();
-    if (!app) return { ok: false, message: '未找到 Dify Agent 嵌入配置' };
-    setAgentWindowStatus('正在启动对话…');
-    console.info('[screenplay] Agent API config:', { apiBase: app.apiBase, tokenPrefix: app.token.slice(0, 6) + '...' });
-    const endUserId = state.settings.endUserId || window.__SCREENPLAY_END_USER_ID__ || newId('web');
-    state.settings.endUserId = endUserId;
-    try {
-      const passRes = await fetch(app.apiBase + '/passport?user_id=' + encodeURIComponent(endUserId), {
-        headers: { 'X-App-Code': app.token },
-        cache: 'no-store'
-      });
-      if (!passRes.ok) {
-        let detail = '';
-        try { detail = (await passRes.json()).message || ''; } catch (_) {}
-        const msg = '获取 Agent 访问凭证失败 HTTP ' + passRes.status + (detail ? '：' + detail : '');
-        console.warn('[screenplay] passport failed', msg);
-        return { ok: false, message: msg };
-      }
-      const passData = await passRes.json();
-      const passport = passData && passData.access_token;
-      if (!passport) return { ok: false, message: 'Agent WebApp 未返回访问凭证' };
-      const rawTargetTitle = target && (target.doc_title || target.title) ? String(target.doc_title || target.title).trim() : '';
-      const targetDisplay = rawTargetTitle
-        ? (rawTargetTitle.charAt(0) === '《' ? rawTargetTitle : '《' + rawTargetTitle + '》')
-        : '';
-      // 这是代替用户发出的对话消息，必须是自然用户口吻，不暴露提交编号、内部文档名或工具名。
-      const query = targetDisplay
-        ? '我刚在静态剧本页提交了一版' + targetDisplay + '的稿子，请按我写的说明处理；有需要确认的地方直接问我。'
-        : '我刚在静态剧本页提交了一版稿子，请按我写的说明处理；有需要确认的地方直接问我。';
-      const res = await fetch(app.apiBase + '/chat-messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-App-Code': app.token,
-          'X-App-Passport': passport
-        },
-        body: JSON.stringify({
-          inputs: {},
-          query: query,
-          response_mode: 'streaming',
-          conversation_id: '',
-          user: endUserId
-        })
-      });
-      if (!res.ok) {
-        let detail = '';
-        try { detail = (await res.json()).message || ''; } catch (_) {}
-        const msg = '启动 Agent 对话失败 HTTP ' + res.status + (detail ? '：' + detail : '');
-        console.warn('[screenplay] chat-messages failed', msg);
-        return { ok: false, message: msg };
-      }
-      state.agentRunning = true;
-      updateBadges();
-      consumeAgentStream(res);
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, message: err && err.message ? err.message : String(err) };
-    }
   }
 
   function openFountainModal() {
