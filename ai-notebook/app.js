@@ -953,7 +953,7 @@
       title: normalizeTitle(state.title),
       selection_block_ids: [targetBlock.id],
       instruction: instruction,
-      summary: 'Copilot 命令'
+      summary: '智能体命令'
     };
     setPending(state.activeNoteId, {
       request_id: requestId,

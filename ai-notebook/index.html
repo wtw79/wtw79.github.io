@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI 记事本 · Copilot Notebook</title>
+  <title>AI 记事本 · 编剧协作记事本</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
       <div class="brand-logo">N</div>
       <div>
         <div class="brand-title">AI 记事本</div>
-        <div class="brand-sub">Copilot Notebook</div>
+        <div class="brand-sub">AI 写作记事本</div>
       </div>
     </div>
     <button id="newNoteBtn" class="btn primary wide" type="button">＋ 新建笔记</button>
@@ -60,13 +60,13 @@
 
     <section id="editor" class="editor" aria-label="记事本编辑区"></section>
 
-    <section class="copilot-bar">
-      <div class="copilot-head">
-        <span class="copilot-title">Copilot 命令</span>
+    <section class="assistant-bar">
+      <div class="assistant-head">
+        <span class="assistant-title">智能体命令</span>
         <span id="scopeChip" class="scope-chip">作用范围：当前块</span>
         <span id="pendingChip" class="pending-chip hidden">等待工作流发布</span>
       </div>
-      <div class="copilot-row">
+      <div class="assistant-row">
         <input id="commandInput" type="text" placeholder="输入指令，例如：把这段对白改得更克制，保留潜台词" autocomplete="off">
         <button id="sendCommandBtn" class="btn primary" type="button">执行</button>
       </div>
