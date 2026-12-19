@@ -301,3 +301,10 @@ select#blockTypeSelect { height: 29px; border-radius: 7px; border: 1px solid #3b
   .agent-resize-handle { display: none; }
   .agent-window-status { max-width: 140px; }
 }
+
+/* 连接设置 · 恢复默认确认态 */
+.modal-actions .push-left { margin-right: auto; }
+#settingsReset.armed { color: #ffb4b4; border-color: #7a4646; background: rgba(238,107,107,.1); }
+#settingsReset.armed:hover { background: rgba(238,107,107,.16); border-color: #9b5858; }
+.settings-reset-note { margin-top: 10px; padding: 8px 10px; border: 1px dashed #5a4a3a; border-radius: 8px; background: rgba(224,168,74,.06); }
+

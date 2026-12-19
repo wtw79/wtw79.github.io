@@ -64,6 +64,8 @@
     settingApiKey: $('settingApiKey'),
     settingWebhook: $('settingWebhook'),
     settingsCancel: $('settingsCancel'),
+    settingsReset: $('settingsReset'),
+    settingsResetNote: $('settingsResetNote'),
     settingsSave: $('settingsSave'),
     helpModal: $('helpModal'),
     helpClose: $('helpClose'),
@@ -93,6 +95,8 @@
     agentRunning: false,
     agentError: '',
     agentWin: { left: 0, top: 0, width: 420, height: 620, maximized: false },
+    settingsResetArmed: false,
+    settingsResetTimer: null,
     undoStack: [],
     redoStack: [],
     pollTimer: null,
@@ -1747,7 +1751,55 @@
     }
   }
 
+  function getConnectionDefaults() {
+    return {
+      apiBase: String(DEFAULTS.apiBase || 'https://api.dify.ai/v1').trim(),
+      datasetId: String(DEFAULTS.datasetId || '').trim(),
+      apiKey: String(DEFAULTS.apiKey || '').trim(),
+      submitWebhookUrl: String(DEFAULTS.submitWebhookUrl || '').trim()
+    };
+  }
+
+  function disarmSettingsReset() {
+    state.settingsResetArmed = false;
+    if (state.settingsResetTimer) {
+      clearTimeout(state.settingsResetTimer);
+      state.settingsResetTimer = null;
+    }
+    if (el.settingsReset) {
+      el.settingsReset.textContent = '恢复默认';
+      el.settingsReset.classList.remove('armed');
+    }
+    if (el.settingsResetNote) el.settingsResetNote.classList.add('hidden');
+  }
+
+  function armSettingsReset() {
+    state.settingsResetArmed = true;
+    if (el.settingsReset) {
+      el.settingsReset.textContent = '再点一次确认恢复';
+      el.settingsReset.classList.add('armed');
+    }
+    if (el.settingsResetNote) el.settingsResetNote.classList.remove('hidden');
+    if (state.settingsResetTimer) clearTimeout(state.settingsResetTimer);
+    state.settingsResetTimer = setTimeout(disarmSettingsReset, 5000);
+  }
+
+  function handleSettingsReset() {
+    if (!state.settingsResetArmed) {
+      armSettingsReset();
+      return;
+    }
+    const defs = getConnectionDefaults();
+    el.settingApiBase.value = defs.apiBase;
+    el.settingDatasetId.value = defs.datasetId;
+    el.settingApiKey.value = defs.apiKey;
+    el.settingWebhook.value = defs.submitWebhookUrl;
+    disarmSettingsReset();
+    showToast('已填入默认连接配置，点击「保存并刷新」生效');
+  }
+
   function openSettingsModal() {
+    disarmSettingsReset();
     el.settingApiBase.value = state.settings.apiBase || '';
     el.settingDatasetId.value = state.settings.datasetId || '';
     el.settingApiKey.value = state.settings.apiKey || '';
@@ -1755,7 +1807,11 @@
     el.settingsModal.classList.remove('hidden');
     setTimeout(() => el.settingApiBase.focus(), 40);
   }
-  function closeSettingsModal() { el.settingsModal.classList.add('hidden'); }
+
+  function closeSettingsModal() {
+    disarmSettingsReset();
+    el.settingsModal.classList.add('hidden');
+  }
   async function saveSettingsModal() {
     const apiBase = el.settingApiBase.value.trim().replace(/\/+$/, '');
     const datasetId = el.settingDatasetId.value.trim();
@@ -1805,6 +1861,10 @@
     el.settingsBtn.addEventListener('click', openSettingsModal);
     el.settingsCancel.addEventListener('click', closeSettingsModal);
     el.settingsSave.addEventListener('click', saveSettingsModal);
+    if (el.settingsReset) el.settingsReset.addEventListener('click', handleSettingsReset);
+    [el.settingApiBase, el.settingDatasetId, el.settingApiKey, el.settingWebhook].forEach((input) => {
+      if (input) input.addEventListener('input', () => { if (state.settingsResetArmed) disarmSettingsReset(); });
+    });
     el.settingsModal.addEventListener('click', (event) => { if (event.target === el.settingsModal) closeSettingsModal(); });
 
     el.helpBtn.addEventListener('click', openHelpModal);

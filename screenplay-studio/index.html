@@ -68,7 +68,7 @@
 
 </div>
 
-<!-- 剧本智能体浮窗：可拖动、缩放、放大/还原、收起、新对话 -->
+<!-- 剧本智能体浮窗：拖动移动整个窗口、右下角缩放整个窗体、双击全屏、收起（不切换当前对话） -->
 <button id="agentBubble" class="agent-bubble" type="button" aria-label="打开剧本智能体" title="打开剧本智能体">
   <span class="agent-bubble-icon">🎬</span>
   <span class="agent-bubble-text">剧本智能体</span>
@@ -158,7 +158,11 @@
         <input id="settingWebhook" type="url" placeholder="https://.../triggers/webhook/..." autocomplete="off">
       </div>
     </div>
+    <div id="settingsResetNote" class="modal-note settings-reset-note hidden">
+      将恢复为 config.js 中的默认连接配置；不会影响本地草稿、当前剧本和对话。再点一次「确认恢复」。
+    </div>
     <div class="modal-actions">
+      <button id="settingsReset" class="btn ghost push-left" type="button">恢复默认</button>
       <button id="settingsCancel" class="btn ghost" type="button">取消</button>
       <button id="settingsSave" class="btn primary" type="button">保存并刷新</button>
     </div>
