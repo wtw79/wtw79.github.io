@@ -13,7 +13,7 @@
       <div class="brand-logo">剧</div>
       <div>
         <div class="brand-title">剧本智能体</div>
-        <div class="brand-sub">知识库轮询 · Fountain 工作区</div>
+        <div class="brand-sub">手动刷新 · Fountain 工作区</div>
       </div>
     </div>
     <div class="side-actions">
@@ -62,7 +62,7 @@
     <section id="editor" class="editor" aria-label="剧本编辑区"></section>
 
     <div id="localNote" class="local-note">
-      正在读取知识库「剧本库」…
+      点击右上角「刷新知识库」手动加载剧本；页面不会自动请求知识库。
     </div>
   </main>
 
@@ -148,7 +148,7 @@
 <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-card wide-card">
     <h3 id="settingsTitle">连接设置</h3>
-    <p>页面轮询 Dify 知识库需要 Knowledge API Key；演示阶段会出现在静态页中，演示后请到 Dify 轮换 Key。提交给 Agent 使用 Webhook 地址，无需 GitHub PAT。</p>
+    <p>页面手动刷新 Dify 知识库需要 Knowledge API Key；演示阶段会出现在静态页中，演示后请到 Dify 轮换 Key。页面不会自动轮询知识库，只有点击「刷新知识库」才读取。提交给 Agent 使用 Webhook 地址，无需 GitHub PAT。</p>
     <div class="settings-grid">
       <div>
         <label class="field-label" for="settingApiBase">Dify API Base</label>
@@ -182,14 +182,14 @@
   <div class="modal-card wide-card">
     <h3 id="helpTitle">使用说明</h3>
     <div class="help-steps">
-      <h4>知识库轮询</h4>
-      <p>页面定时读取 Dify 知识库「剧本库」的文档列表，并在文档变化时读取分段内容，按 Fountain 解析显示。遇到限流会自动退避重试。</p>
+      <h4>手动刷新知识库</h4>
+      <p>页面不再自动轮询 Dify 知识库，也不会定时占用知识库请求。只有你点击右上角「刷新知识库」时，才会读取「剧本库」文档列表和当前剧本分段；切换知识库项目时如本地无缓存，会按需读取该项目一次。</p>
       <h4>本地修改</h4>
       <p>页面上的编辑只保存在当前浏览器，不会自动写回知识库。可使用「放弃本地修改」恢复知识库最新版本，或点击「导出 .fountain」备份。</p>
       <h4>提交给 Agent</h4>
       <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的「剧本智能体」按钮，手动发送「处理我刚提交的稿子」。小窗为 Win 风格窗口：拖动标题栏移动；拖四边/四角调整整个窗口大小；右上角最小化 —、最大化/还原 □/❐、关闭 ×；双击标题栏最大化/还原；最大化铺满整个浏览器窗口；最小化/关闭后点右下角「剧本智能体」重新打开，不会切换当前对话；不提供新对话按钮避免误切。</p>
-      <h4>自动刷新</h4>
-      <p>Agent 通过 <code>kb_write</code> 更新知识库后，页面下一次轮询会自动载入新版本；若你本地仍有未提交修改，则不会被覆盖。</p>
+      <h4>刷新与本地修改</h4>
+      <p>Agent 通过 <code>kb_write</code> 更新知识库后，本页不会自动刷新；请点击右上角「刷新知识库」手动载入最新版本。若你本地仍有未提交修改，则不会被覆盖；需要保留本地修改时请先提交或导出。</p>
       <h4>Fountain 契约</h4>
       <p>标题页位于文件最前，键名保持英文（<code>Title:</code> 等），值可用中文；场景头必须使用前导点 <code>.内景 地点 - 时间</code>；中文角色必须使用 <code>@角色名</code>；括号提示使用 ASCII <code>(低声)</code>；转场使用 <code>&gt; 切至：</code>；批注 <code>[[批注：内容]]</code>；元数据 boneyard <code>/* ... */</code> 放在标题页之后。</p>
       <h4>工具分工</h4>

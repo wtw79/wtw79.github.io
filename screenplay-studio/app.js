@@ -2,7 +2,6 @@
   'use strict';
 
   const STORAGE_KEY = 'screenplayStudio.kb.v1';
-  const POLL_MS = 10000;
   const BACKOFF_MS = 60000;
   const TYPE_LABEL = {
     scene_heading: '场景标题',
@@ -101,7 +100,6 @@
     settingsResetTimer: null,
     undoStack: [],
     redoStack: [],
-    pollTimer: null,
     pollBusy: false,
     backoffUntil: 0,
     kbState: 'idle',
@@ -470,10 +468,15 @@
       el.kbStatus.textContent = '未配置知识库';
       return;
     }
+    if (state.kbState === 'idle') {
+      el.kbStatus.classList.add('wait');
+      el.kbStatus.textContent = '未加载 · 点击「刷新知识库」';
+      return;
+    }
     if (state.backoffUntil && now < state.backoffUntil && (state.kbState === 'rate' || state.kbState === 'error')) {
       const sec = Math.max(1, Math.ceil((state.backoffUntil - now) / 1000));
       el.kbStatus.classList.add('pending');
-      el.kbStatus.textContent = '知识库限流，' + sec + 's 后重试';
+      el.kbStatus.textContent = '知识库限流，' + sec + 's 后可手动刷新';
       return;
     }
     if (state.kbState === 'error') {
@@ -488,7 +491,7 @@
       return;
     }
     el.kbStatus.classList.add('wait');
-    el.kbStatus.textContent = '知识库读取中…';
+    el.kbStatus.textContent = '正在刷新知识库…';
   }
 
   function renderProjectList() {
@@ -712,9 +715,6 @@
       } else if (meta && cache && !draft) {
         state.remoteUpdateAvailable = false;
         updateBadges();
-      }
-      if (meta && (!cache || (state.docs.find((d) => d.id === docId) || {}).signature !== cache.signature)) {
-        pollKnowledgeBase(false, false);
       }
     }
   }
@@ -1730,7 +1730,6 @@
       renderAll();
       persistNow();
       showToast('已删除本地草稿');
-      if (isKbActive()) pollKnowledgeBase(false, false);
       return;
     }
     const docId = keyDocId(state.activeKey);
@@ -1842,8 +1841,7 @@
     }
     persistNow();
     closeSettingsModal();
-    showToast('设置已保存');
-    pollKnowledgeBase(true, true);
+    showToast('设置已保存；点击「刷新知识库」手动加载');
   }
 
   function setLocalSubmitted(flag) {
@@ -1920,7 +1918,7 @@
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) persistNow();
-      else pollKnowledgeBase(false, false);
+      // 不自动刷新知识库：仅在用户点击「刷新知识库」时读取，避免占用知识库流量/限流额度。
     });
     window.addEventListener('beforeunload', () => persistNow());
   }
@@ -1943,12 +1941,9 @@
     renderProjectList();
     updateWordCount();
     updateBadges();
+    state.kbState = 'idle';
     renderKbStatus();
-    await pollKnowledgeBase(false, false);
-    clearInterval(state.pollTimer);
-    state.pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') pollKnowledgeBase(false, false);
-    }, POLL_MS);
+    // 不在页面加载时自动请求知识库；用户点击「刷新知识库」后才读取。
   }
 
   init();
