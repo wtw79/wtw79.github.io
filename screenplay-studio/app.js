@@ -74,9 +74,11 @@
     agentWindow: $('agentWindow'),
     agentWindowHeader: $('agentWindowHeader'),
     agentWindowStatus: $('agentWindowStatus'),
+    agentMinBtn: $('agentMinBtn'),
+    agentMaxBtn: $('agentMaxBtn'),
     agentCloseBtn: $('agentCloseBtn'),
     agentFrame: $('agentFrame'),
-    agentResizeHandle: $('agentResizeHandle')
+    agentResizeHandles: Array.from(document.querySelectorAll('.agent-resize-edge, .agent-resize-corner'))
   };
 
   const state = {
@@ -1352,6 +1354,10 @@
       el.agentWindow.style.width = state.agentWin.width + 'px';
       el.agentWindow.style.height = state.agentWin.height + 'px';
     }
+    if (el.agentMaxBtn) {
+      el.agentMaxBtn.textContent = maximized ? '❐' : '□';
+      el.agentMaxBtn.title = maximized ? '还原窗口' : '最大化（铺满整个浏览器窗口）';
+    }
   }
 
   function setAgentWindowStatus(text, isError) {
@@ -1376,31 +1382,7 @@
     if (el.agentBubble) el.agentBubble.classList.remove('open');
   }
 
-  function isAgentFullscreen() {
-    return document.fullscreenElement === el.agentWindow || !!state.agentWin.maximized;
-  }
-
-  async function toggleAgentFullscreen() {
-    try {
-      if (document.fullscreenElement === el.agentWindow) {
-        await document.exitFullscreen();
-        return;
-      }
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      }
-      if (state.agentWin.maximized) {
-        state.agentWin.maximized = false;
-        applyAgentWindowGeometry();
-        saveAgentWindowPrefs();
-        return;
-      }
-      if (el.agentWindow && typeof el.agentWindow.requestFullscreen === 'function') {
-        await el.agentWindow.requestFullscreen();
-        return;
-      }
-    } catch (_) {}
-    // 浏览器不支持 Fullscreen API 时，退化为占满整个浏览器视口
+  function toggleAgentMaximize() {
     state.agentWin.maximized = !state.agentWin.maximized;
     applyAgentWindowGeometry();
     saveAgentWindowPrefs();
@@ -1460,12 +1442,14 @@
         hideAgentWindow();
       }
     });
+    if (el.agentMinBtn) el.agentMinBtn.addEventListener('click', hideAgentWindow);
     if (el.agentCloseBtn) el.agentCloseBtn.addEventListener('click', hideAgentWindow);
+    if (el.agentMaxBtn) el.agentMaxBtn.addEventListener('click', toggleAgentMaximize);
 
     if (el.agentWindowHeader) {
       el.agentWindowHeader.addEventListener('pointerdown', (event) => {
         if (event.button !== 0 || event.target.closest('button')) return;
-        if (isAgentFullscreen() || window.innerWidth <= 640) return;
+        if (state.agentWin.maximized || window.innerWidth <= 640) return;
         const rect = el.agentWindow.getBoundingClientRect();
         agentDragState = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top };
         try { el.agentWindowHeader.setPointerCapture(event.pointerId); } catch (_) {}
@@ -1478,14 +1462,14 @@
         const vh = window.innerHeight;
         const w = el.agentWindow.offsetWidth;
         const h = el.agentWindow.offsetHeight;
-        const left = Math.max(4, Math.min(vw - w - 4, agentDragState.left + (event.clientX - agentDragState.startX)));
-        const top = Math.max(4, Math.min(vh - h - 4, agentDragState.top + (event.clientY - agentDragState.startY)));
+        const left = Math.max(0, Math.min(vw - w, agentDragState.left + (event.clientX - agentDragState.startX)));
+        const top = Math.max(0, Math.min(vh - h, agentDragState.top + (event.clientY - agentDragState.startY)));
         el.agentWindow.style.left = left + 'px';
         el.agentWindow.style.top = top + 'px';
         state.agentWin.left = Math.round(left);
         state.agentWin.top = Math.round(top);
       });
-      const endDrag = (event) => {
+      const endDrag = () => {
         if (!agentDragState) return;
         try { el.agentWindowHeader.releasePointerCapture(agentDragState.pointerId); } catch (_) {}
         agentDragState = null;
@@ -1496,51 +1480,73 @@
       el.agentWindowHeader.addEventListener('pointercancel', endDrag);
       el.agentWindowHeader.addEventListener('dblclick', (event) => {
         if (event.target.closest('button') || window.innerWidth <= 640) return;
-        toggleAgentFullscreen();
+        toggleAgentMaximize();
       });
     }
 
-    if (el.agentResizeHandle) {
-      el.agentResizeHandle.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || isAgentFullscreen() || window.innerWidth <= 640) return;
+    (el.agentResizeHandles || []).forEach((handle) => {
+      handle.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || state.agentWin.maximized || window.innerWidth <= 640) return;
         const rect = el.agentWindow.getBoundingClientRect();
-        agentResizeState = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, width: rect.width, height: rect.height, left: rect.left, top: rect.top };
-        try { el.agentResizeHandle.setPointerCapture(event.pointerId); } catch (_) {}
+        agentResizeState = {
+          pointerId: event.pointerId,
+          dir: handle.dataset.resize || 'se',
+          startX: event.clientX,
+          startY: event.clientY,
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom
+        };
+        try { handle.setPointerCapture(event.pointerId); } catch (_) {}
         el.agentWindow.classList.add('resizing');
         event.preventDefault();
         event.stopPropagation();
       });
-      el.agentResizeHandle.addEventListener('pointermove', (event) => {
+      handle.addEventListener('pointermove', (event) => {
         if (!agentResizeState || event.pointerId !== agentResizeState.pointerId) return;
-        const maxW = Math.max(320, window.innerWidth - agentResizeState.left - 8);
-        const maxH = Math.max(420, window.innerHeight - agentResizeState.top - 8);
-        const width = Math.max(320, Math.min(maxW, agentResizeState.width + (event.clientX - agentResizeState.startX)));
-        const height = Math.max(420, Math.min(maxH, agentResizeState.height + (event.clientY - agentResizeState.startY)));
-        el.agentWindow.style.width = width + 'px';
-        el.agentWindow.style.height = height + 'px';
-        state.agentWin.width = Math.round(width);
-        state.agentWin.height = Math.round(height);
+        const dir = agentResizeState.dir;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const minW = 320;
+        const minH = 420;
+        let left = agentResizeState.left;
+        let top = agentResizeState.top;
+        let right = agentResizeState.right;
+        let bottom = agentResizeState.bottom;
+        const dx = event.clientX - agentResizeState.startX;
+        const dy = event.clientY - agentResizeState.startY;
+        if (dir.includes('e')) right = Math.min(vw, Math.max(left + minW, agentResizeState.right + dx));
+        if (dir.includes('s')) bottom = Math.min(vh, Math.max(top + minH, agentResizeState.bottom + dy));
+        if (dir.includes('w')) left = Math.max(0, Math.min(right - minW, agentResizeState.left + dx));
+        if (dir.includes('n')) top = Math.max(0, Math.min(bottom - minH, agentResizeState.top + dy));
+        if (right - left < minW) {
+          if (dir.includes('w')) left = Math.max(0, right - minW); else right = Math.min(vw, left + minW);
+        }
+        if (bottom - top < minH) {
+          if (dir.includes('n')) top = Math.max(0, bottom - minH); else bottom = Math.min(vh, top + minH);
+        }
+        el.agentWindow.style.left = left + 'px';
+        el.agentWindow.style.top = top + 'px';
+        el.agentWindow.style.width = (right - left) + 'px';
+        el.agentWindow.style.height = (bottom - top) + 'px';
+        state.agentWin.left = Math.round(left);
+        state.agentWin.top = Math.round(top);
+        state.agentWin.width = Math.round(right - left);
+        state.agentWin.height = Math.round(bottom - top);
       });
-      const endResize = (event) => {
+      const endResize = () => {
         if (!agentResizeState) return;
-        try { el.agentResizeHandle.releasePointerCapture(agentResizeState.pointerId); } catch (_) {}
+        try { handle.releasePointerCapture(agentResizeState.pointerId); } catch (_) {}
         agentResizeState = null;
         el.agentWindow.classList.remove('resizing');
         saveAgentWindowPrefs();
       };
-      el.agentResizeHandle.addEventListener('pointerup', endResize);
-      el.agentResizeHandle.addEventListener('pointercancel', endResize);
-    }
+      handle.addEventListener('pointerup', endResize);
+      handle.addEventListener('pointercancel', endResize);
+    });
 
     window.addEventListener('resize', () => applyAgentWindowGeometry());
-    document.addEventListener('fullscreenchange', () => {
-      if (document.fullscreenElement === el.agentWindow) {
-        setAgentWindowStatus(state.agentRunning ? 'Agent 正在处理…' : '全屏对话');
-      } else {
-        applyAgentWindowGeometry();
-        setAgentWindowStatus(state.agentRunning ? 'Agent 正在处理…' : (state.agentError ? '连接异常' : '已连接'), !!state.agentError);
-      }
-    });
     if (el.agentFrame) {
       el.agentFrame.addEventListener('load', () => {
         const src = el.agentFrame.src || '';
