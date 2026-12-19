@@ -82,6 +82,7 @@
     localSubmitted: false,
     remoteUpdateAvailable: false,
     agentRunning: false,
+    agentError: '',
     undoStack: [],
     redoStack: [],
     pollTimer: null,
@@ -833,7 +834,9 @@
     el.localNote.replaceChildren();
     const span = document.createElement('span');
     let text = '';
-    if (!state.activeKey) {
+    if (state.agentError) {
+      text = 'Agent 自动处理失败：' + String(state.agentError).slice(0, 160);
+    } else if (!state.activeKey) {
       text = '未选择剧本';
     } else if (!isKbActive()) {
       text = state.localSubmitted ? '已提交给 Agent' : '本地草稿';
@@ -1195,21 +1198,26 @@
       updateBadges();
       renderProjectList();
       closeSubmitModal();
+      state.agentError = '';
       state.agentRunning = true;
       updateBadges();
       showToast('已提交，正在通知 Agent 启动对话…');
+      openDifyEmbedConversation('', false).catch(() => {});
+      console.info('[screenplay] 提交箱已写入，开始自动启动 Agent 对话', submissionId);
       startAgentForSubmission(submissionId, target).then((result) => {
         if (!result.ok) {
           state.agentRunning = false;
+          state.agentError = result.message || '启动失败';
           updateBadges();
-          showToast('已写入提交箱；自动启动 Agent 对话失败：' + result.message + '。请点击右下角对话按钮手动继续。');
+          showToast('已写入提交箱；自动启动 Agent 对话失败：' + state.agentError);
         } else {
           showToast('Agent 对话已启动。');
         }
       }).catch((err) => {
         state.agentRunning = false;
+        state.agentError = err && err.message ? err.message : String(err);
         updateBadges();
-        showToast('已写入提交箱；自动启动 Agent 对话失败：' + (err && err.message ? err.message : String(err)) + '。请点击右下角对话按钮手动继续。');
+        showToast('已写入提交箱；自动启动 Agent 对话失败：' + state.agentError);
       });
     } catch (err) {
       showToast('提交失败：' + (err && err.message ? err.message : String(err)));
@@ -1242,7 +1250,7 @@
     }
   }
 
-  async function openDifyEmbedConversation(conversationId) {
+  async function openDifyEmbedConversation(conversationId, reloadIfSame) {
     const cfg = window.difyChatbotConfig || {};
     const token = String(cfg.token || '').trim();
     if (!token) return false;
@@ -1260,14 +1268,22 @@
     const targetUrl = base + '/' + segment + '/' + token + '?' + params.toString();
     let frame = document.getElementById('dify-chatbot-bubble-window');
     if (!frame) {
-      const button = document.getElementById('dify-chatbot-bubble-button');
+      let button = document.getElementById('dify-chatbot-bubble-button');
+      for (let i = 0; i < 40 && !button; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        button = document.getElementById('dify-chatbot-bubble-button');
+      }
       if (button) button.click();
-      for (let i = 0; i < 24 && !frame; i++) {
+      for (let i = 0; i < 40 && !frame; i++) {
         await new Promise((resolve) => setTimeout(resolve, 50));
         frame = document.getElementById('dify-chatbot-bubble-window');
       }
     }
     if (!frame) return false;
+    if (reloadIfSame && frame.src === targetUrl) {
+      frame.src = 'about:blank';
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
     if (frame.src !== targetUrl) frame.src = targetUrl;
     frame.style.display = 'block';
     return true;
@@ -1277,6 +1293,9 @@
     let conversationId = '';
     let errorMessage = '';
     try {
+      if (!res.body || typeof res.body.getReader !== 'function') {
+        throw new Error('Agent 响应不支持流式读取');
+      }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -1300,6 +1319,8 @@
                 conversationId = event.conversation_id;
                 state.settings.agentConversationId = conversationId;
                 persistNow();
+                console.info('[screenplay] Agent conversation_id:', conversationId);
+                openDifyEmbedConversation(conversationId, false).catch(() => {});
               }
               if (event && event.event === 'error') {
                 errorMessage = event.message || 'Agent 执行出错';
@@ -1312,17 +1333,25 @@
       errorMessage = err && err.message ? err.message : String(err);
     }
     state.agentRunning = false;
+    if (errorMessage) state.agentError = errorMessage;
+    else if (!conversationId) state.agentError = 'Agent 响应未返回 conversation_id';
+    else state.agentError = '';
     updateBadges();
     if (conversationId) {
-      try { await openDifyEmbedConversation(conversationId); } catch (_) {}
+      try {
+        await openDifyEmbedConversation(conversationId, true);
+      } catch (_) {}
     }
+    console.info('[screenplay] Agent stream finished', { conversationId: conversationId, error: errorMessage });
     if (errorMessage) showToast('Agent 自动处理提示：' + errorMessage);
     else if (conversationId) showToast('Agent 已处理完成，可在右下角对话继续。');
+    else showToast('Agent 未返回对话信息，请点击右下角对话按钮手动继续。');
   }
 
   async function startAgentForSubmission(submissionId, target) {
     const app = getEmbedApiConfig();
     if (!app) return { ok: false, message: '未找到 Dify Agent 嵌入配置' };
+    console.info('[screenplay] Agent API config:', { apiBase: app.apiBase, tokenPrefix: app.token.slice(0, 6) + '...' });
     const endUserId = state.settings.endUserId || window.__SCREENPLAY_END_USER_ID__ || newId('web');
     state.settings.endUserId = endUserId;
     try {
@@ -1333,7 +1362,9 @@
       if (!passRes.ok) {
         let detail = '';
         try { detail = (await passRes.json()).message || ''; } catch (_) {}
-        return { ok: false, message: '获取 Agent 访问凭证失败 HTTP ' + passRes.status + (detail ? '：' + detail : '') };
+        const msg = '获取 Agent 访问凭证失败 HTTP ' + passRes.status + (detail ? '：' + detail : '');
+        console.warn('[screenplay] passport failed', msg);
+        return { ok: false, message: msg };
       }
       const passData = await passRes.json();
       const passport = passData && passData.access_token;
@@ -1358,7 +1389,9 @@
       if (!res.ok) {
         let detail = '';
         try { detail = (await res.json()).message || ''; } catch (_) {}
-        return { ok: false, message: '启动 Agent 对话失败 HTTP ' + res.status + (detail ? '：' + detail : '') };
+        const msg = '启动 Agent 对话失败 HTTP ' + res.status + (detail ? '：' + detail : '');
+        console.warn('[screenplay] chat-messages failed', msg);
+        return { ok: false, message: msg };
       }
       state.agentRunning = true;
       updateBadges();
