@@ -1371,8 +1371,14 @@
       const passData = await passRes.json();
       const passport = passData && passData.access_token;
       if (!passport) return { ok: false, message: 'Agent WebApp 未返回访问凭证' };
-      const targetLabel = target && (target.doc_title || target.title) ? (target.doc_title || target.title) : '未指定目标';
-      const query = '我刚在静态剧本页提交了一版剧本文稿（提交编号：' + submissionId + '，目标：' + targetLabel + '）。请先读取知识库文档 __提交给Agent__，按其中的 instruction 与 FOUNTAIN 内容开始处理；需要我确认时直接在对话里问我，确认后再用 kb_write 更新目标剧本。';
+      const rawTargetTitle = target && (target.doc_title || target.title) ? String(target.doc_title || target.title).trim() : '';
+      const targetDisplay = rawTargetTitle
+        ? (rawTargetTitle.charAt(0) === '《' ? rawTargetTitle : '《' + rawTargetTitle + '》')
+        : '';
+      // 这是代替用户发出的对话消息，必须是自然用户口吻，不暴露提交编号、内部文档名或工具名。
+      const query = targetDisplay
+        ? '我刚在静态剧本页提交了一版' + targetDisplay + '的稿子，请按我写的说明处理；有需要确认的地方直接问我。'
+        : '我刚在静态剧本页提交了一版稿子，请按我写的说明处理；有需要确认的地方直接问我。';
       const res = await fetch(app.apiBase + '/chat-messages', {
         method: 'POST',
         headers: {
