@@ -259,3 +259,42 @@ select#blockTypeSelect { height: 29px; border-radius: 7px; border: 1px solid #3b
 .app { grid-template-columns: 236px minmax(0, 1fr); }
 .local-note { padding: 9px 18px; }
 
+
+
+/* ===== 剧本智能体浮窗（可拖动 / 缩放 / 放大 / 收起） ===== */
+.agent-bubble { position: fixed; right: 22px; bottom: 22px; z-index: 90; display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: linear-gradient(135deg,#2f6fed,#1d4ed8); color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .02em; cursor: pointer; box-shadow: 0 12px 34px rgba(0,0,0,.42), 0 0 0 4px rgba(47,111,237,.12); transition: transform .15s, box-shadow .15s, filter .15s; }
+.agent-bubble:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 16px 42px rgba(0,0,0,.5), 0 0 0 5px rgba(47,111,237,.16); }
+.agent-bubble:active { transform: translateY(0); }
+.agent-bubble-icon { font-size: 18px; line-height: 1; }
+.agent-bubble-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.18); margin-left: 2px; }
+.agent-bubble.running .agent-bubble-dot { background: #fbbf24; animation: agentPulse 1.2s infinite; }
+.agent-bubble.error .agent-bubble-dot { background: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.2); }
+@keyframes agentPulse { 0%,100% { box-shadow: 0 0 0 2px rgba(251,191,36,.18); opacity: 1; } 50% { box-shadow: 0 0 0 6px rgba(251,191,36,.05); opacity: .55; } }
+
+.agent-window { position: fixed; z-index: 92; display: flex; flex-direction: column; min-width: 320px; min-height: 420px; background: var(--panel); border: 1px solid #3d3d34; border-radius: 16px; overflow: hidden; box-shadow: 0 26px 80px rgba(0,0,0,.62); }
+.agent-window.maximized { left: 12px !important; top: 12px !important; width: calc(100vw - 24px) !important; height: calc(100vh - 24px) !important; min-width: 0; min-height: 0; }
+.agent-window.dragging, .agent-window.resizing { user-select: none; }
+.agent-window-header { height: 56px; flex: 0 0 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 0 14px; background: linear-gradient(180deg,#23251f,#1b1c18); border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; }
+.agent-window.maximized .agent-window-header { cursor: default; }
+.agent-window-header:active { cursor: grabbing; }
+.agent-window-title { display: flex; align-items: center; gap: 10px; min-width: 0; pointer-events: none; }
+.agent-window-avatar { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; background: linear-gradient(135deg,#f4d39a,#b67b1e); color: #1d1406; box-shadow: 0 4px 14px rgba(224,168,74,.2); flex-shrink: 0; }
+.agent-window-titletext { min-width: 0; }
+.agent-window-name { font-size: 13.5px; font-weight: 800; color: #f3eee2; line-height: 1.25; }
+.agent-window-status { font-size: 10.5px; color: #918d80; margin-top: 2px; line-height: 1.2; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-window-status.error { color: #fca5a5; }
+.agent-window-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.agent-win-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #c9c4b7; font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.agent-win-btn:hover { background: #2e2f28; border-color: #45443b; color: #f4efe3; }
+.agent-window-body { flex: 1 1 auto; min-height: 0; background: #fff; position: relative; }
+.agent-iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.agent-resize-handle { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; z-index: 3; background: linear-gradient(135deg, transparent 0 48%, rgba(0,0,0,.38) 48% 54%, transparent 54% 64%, rgba(0,0,0,.38) 64% 70%, transparent 70% 80%, rgba(0,0,0,.38) 80% 86%, transparent 86%); border-bottom-right-radius: 16px; }
+.agent-window.maximized .agent-resize-handle, .agent-window.hidden .agent-resize-handle { display: none; }
+
+@media (max-width: 640px) {
+  .agent-bubble { right: 14px; bottom: 14px; height: 44px; padding: 0 13px 0 10px; }
+  .agent-window { left: 8px !important; top: 8px !important; width: calc(100vw - 16px) !important; height: calc(100vh - 16px) !important; min-width: 0; min-height: 0; border-radius: 14px; }
+  .agent-window-header { cursor: default; }
+  .agent-resize-handle { display: none; }
+  .agent-window-status { max-width: 140px; }
+}

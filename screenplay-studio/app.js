@@ -21,6 +21,7 @@
   }, window.SCREENPLAY_CONFIG || {});
 
   const $ = (id) => document.getElementById(id);
+  const AGENT_WIN_KEY = 'screenplayStudio.agentWindow.v1';
   const el = {
     newLocalBtn: $('newLocalBtn'),
     settingsBtn: $('settingsBtn'),
@@ -65,7 +66,17 @@
     settingsCancel: $('settingsCancel'),
     settingsSave: $('settingsSave'),
     helpModal: $('helpModal'),
-    helpClose: $('helpClose')
+    helpClose: $('helpClose'),
+    agentBubble: $('agentBubble'),
+    agentBubbleDot: $('agentBubbleDot'),
+    agentWindow: $('agentWindow'),
+    agentWindowHeader: $('agentWindowHeader'),
+    agentWindowStatus: $('agentWindowStatus'),
+    agentNewBtn: $('agentNewBtn'),
+    agentMaxBtn: $('agentMaxBtn'),
+    agentMinBtn: $('agentMinBtn'),
+    agentFrame: $('agentFrame'),
+    agentResizeHandle: $('agentResizeHandle')
   };
 
   const state = {
@@ -83,6 +94,7 @@
     remoteUpdateAvailable: false,
     agentRunning: false,
     agentError: '',
+    agentWin: { left: 0, top: 0, width: 420, height: 620, maximized: false },
     undoStack: [],
     redoStack: [],
     pollTimer: null,
@@ -94,6 +106,8 @@
     saveTimer: null,
     toastTimer: null
   };
+  let agentDragState = null;
+  let agentResizeState = null;
 
   function newId(prefix) {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -862,6 +876,13 @@
   }
 
   function updateBadges() {
+    if (el.agentBubble) {
+      el.agentBubble.classList.toggle('running', !!state.agentRunning);
+      el.agentBubble.classList.toggle('error', !!state.agentError);
+      el.agentBubble.title = state.agentError
+        ? ('剧本智能体：' + state.agentError)
+        : (state.agentRunning ? '剧本智能体：正在处理…' : '打开剧本智能体');
+    }
     let badge = '未载入';
     if (state.activeKey) {
       if (!isKbActive()) {
@@ -1204,6 +1225,7 @@
       state.agentRunning = true;
       updateBadges();
       showToast('已提交，正在通知 Agent 启动对话…');
+      setAgentWindowStatus('正在启动对话…');
       openDifyEmbedConversation('', false).catch(() => {});
       console.info('[screenplay] 提交箱已写入，开始自动启动 Agent 对话', submissionId);
       startAgentForSubmission(submissionId, target).then((result) => {
@@ -1211,6 +1233,8 @@
           state.agentRunning = false;
           state.agentError = result.message || '启动失败';
           updateBadges();
+          setAgentWindowStatus('启动失败', true);
+          if (el.agentWindowStatus) el.agentWindowStatus.title = state.agentError;
           showToast('已写入提交箱；自动启动 Agent 对话失败：' + state.agentError);
         } else {
           showToast('Agent 对话已启动。');
@@ -1219,6 +1243,8 @@
         state.agentRunning = false;
         state.agentError = err && err.message ? err.message : String(err);
         updateBadges();
+        setAgentWindowStatus('启动失败', true);
+        if (el.agentWindowStatus) el.agentWindowStatus.title = state.agentError;
         showToast('已写入提交箱；自动启动 Agent 对话失败：' + state.agentError);
       });
     } catch (err) {
@@ -1252,12 +1278,135 @@
     }
   }
 
+  function defaultAgentWinSize() {
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const width = Math.max(320, Math.min(430, vw - 24));
+    const height = Math.max(460, Math.min(640, vh - 120));
+    return {
+      left: Math.max(10, vw - width - 20),
+      top: Math.max(10, vh - height - 92),
+      width: width,
+      height: height,
+      maximized: false
+    };
+  }
+
+  function loadAgentWindowPrefs() {
+    const fallback = defaultAgentWinSize();
+    try {
+      const raw = localStorage.getItem(AGENT_WIN_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          state.agentWin = {
+            left: Number.isFinite(Number(saved.left)) ? Number(saved.left) : fallback.left,
+            top: Number.isFinite(Number(saved.top)) ? Number(saved.top) : fallback.top,
+            width: Number.isFinite(Number(saved.width)) ? Number(saved.width) : fallback.width,
+            height: Number.isFinite(Number(saved.height)) ? Number(saved.height) : fallback.height,
+            maximized: !!saved.maximized
+          };
+          return;
+        }
+      }
+    } catch (_) {}
+    state.agentWin = fallback;
+  }
+
+  function saveAgentWindowPrefs() {
+    try { localStorage.setItem(AGENT_WIN_KEY, JSON.stringify(state.agentWin)); } catch (_) {}
+  }
+
+  function clampAgentWindowGeometry() {
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const margin = 8;
+    const maxW = Math.max(320, vw - margin * 2);
+    const maxH = Math.max(420, vh - margin * 2);
+    const w = Math.min(Math.max(320, Number(state.agentWin.width) || 420), maxW);
+    const h = Math.min(Math.max(420, Number(state.agentWin.height) || 620), maxH);
+    const left = Math.min(Math.max(margin, Number(state.agentWin.left) || margin), Math.max(margin, vw - w - margin));
+    const top = Math.min(Math.max(margin, Number(state.agentWin.top) || margin), Math.max(margin, vh - h - margin));
+    state.agentWin.width = Math.round(w);
+    state.agentWin.height = Math.round(h);
+    state.agentWin.left = Math.round(left);
+    state.agentWin.top = Math.round(top);
+  }
+
+  function applyAgentWindowGeometry() {
+    if (!el.agentWindow) return;
+    const mobile = (window.innerWidth || 1280) <= 640;
+    const maximized = !!state.agentWin.maximized;
+    el.agentWindow.classList.toggle('maximized', maximized);
+    if (mobile || maximized) {
+      el.agentWindow.style.left = '';
+      el.agentWindow.style.top = '';
+      el.agentWindow.style.width = '';
+      el.agentWindow.style.height = '';
+    } else {
+      clampAgentWindowGeometry();
+      el.agentWindow.style.left = state.agentWin.left + 'px';
+      el.agentWindow.style.top = state.agentWin.top + 'px';
+      el.agentWindow.style.width = state.agentWin.width + 'px';
+      el.agentWindow.style.height = state.agentWin.height + 'px';
+    }
+    if (el.agentMaxBtn) {
+      el.agentMaxBtn.textContent = maximized ? '⤡' : '⤢';
+      el.agentMaxBtn.title = maximized ? '还原窗口' : '放大窗口';
+    }
+  }
+
+  function setAgentWindowStatus(text, isError) {
+    if (!el.agentWindowStatus) return;
+    const msg = String(text || '就绪');
+    el.agentWindowStatus.textContent = msg;
+    el.agentWindowStatus.title = msg;
+    el.agentWindowStatus.classList.toggle('error', !!isError);
+  }
+
+  function showAgentWindow() {
+    if (!el.agentWindow) return;
+    applyAgentWindowGeometry();
+    el.agentWindow.classList.remove('hidden');
+    if (el.agentBubble) el.agentBubble.classList.add('open');
+    if (el.agentWindowStatus && !el.agentWindowStatus.textContent) setAgentWindowStatus('正在连接…');
+  }
+
+  function hideAgentWindow() {
+    if (!el.agentWindow) return;
+    el.agentWindow.classList.add('hidden');
+    if (el.agentBubble) el.agentBubble.classList.remove('open');
+  }
+
+  function toggleAgentMaximize() {
+    state.agentWin.maximized = !state.agentWin.maximized;
+    applyAgentWindowGeometry();
+    saveAgentWindowPrefs();
+  }
+
+  async function ensureAgentFrameLoaded() {
+    if (!el.agentFrame) return;
+    const current = el.agentFrame.src || '';
+    if (current && current !== 'about:blank') return;
+    setAgentWindowStatus('正在连接…');
+    await openDifyEmbedConversation(state.settings.agentConversationId || '', true);
+  }
+
+  async function newAgentConversation() {
+    state.settings.agentConversationId = '';
+    state.agentError = '';
+    persistNow();
+    await openDifyEmbedConversation('', true);
+    setAgentWindowStatus('新对话');
+  }
+
   async function openDifyEmbedConversation(conversationId, reloadIfSame) {
     const cfg = window.difyChatbotConfig || {};
     const token = String(cfg.token || '').trim();
-    if (!token) return false;
+    if (!token || !el.agentFrame) return false;
     const base = String(cfg.baseUrl || 'https://udify.app').trim().replace(/\/+$/, '');
-    const segment = String(cfg.routeSegment || 'agent').trim().replace(/^\/+|\/+$/g, '') || 'agent';
+    const segment = String(cfg.routeSegment || 'chatbot').trim().replace(/^\/+|\/+$/g, '') || 'chatbot';
+    showAgentWindow();
     const params = new URLSearchParams();
     if (state.settings.endUserId) {
       const encodedUser = await encodeSysVar(state.settings.endUserId);
@@ -1268,27 +1417,118 @@
       if (encodedConv) params.set('sys.conversation_id', encodedConv);
     }
     const targetUrl = base + '/' + segment + '/' + token + '?' + params.toString();
-    let frame = document.getElementById('dify-chatbot-bubble-window');
-    if (!frame) {
-      let button = document.getElementById('dify-chatbot-bubble-button');
-      for (let i = 0; i < 40 && !button; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        button = document.getElementById('dify-chatbot-bubble-button');
-      }
-      if (button) button.click();
-      for (let i = 0; i < 40 && !frame; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        frame = document.getElementById('dify-chatbot-bubble-window');
-      }
+    const current = el.agentFrame.src || '';
+    if (!conversationId && !reloadIfSame && current && current !== 'about:blank') {
+      // 提交时先保持当前对话，等自动启动拿到 conversation_id 再切换。
+      return true;
     }
-    if (!frame) return false;
-    if (reloadIfSame && frame.src === targetUrl) {
-      frame.src = 'about:blank';
+    if (reloadIfSame && current === targetUrl) {
+      el.agentFrame.src = 'about:blank';
       await new Promise((resolve) => setTimeout(resolve, 40));
+      setAgentWindowStatus('正在刷新对话…');
+      el.agentFrame.src = targetUrl;
+      return true;
     }
-    if (frame.src !== targetUrl) frame.src = targetUrl;
-    frame.style.display = 'block';
+    if (current !== targetUrl) {
+      setAgentWindowStatus(conversationId ? '正在打开对话…' : '正在连接…');
+      el.agentFrame.src = targetUrl;
+    }
     return true;
+  }
+
+  function bindAgentWindowUI() {
+    if (!el.agentBubble || !el.agentWindow) return;
+    el.agentBubble.addEventListener('click', async () => {
+      if (el.agentWindow.classList.contains('hidden')) {
+        showAgentWindow();
+        try { await ensureAgentFrameLoaded(); } catch (_) { setAgentWindowStatus('连接失败', true); }
+      } else {
+        hideAgentWindow();
+      }
+    });
+    if (el.agentMinBtn) el.agentMinBtn.addEventListener('click', hideAgentWindow);
+    if (el.agentMaxBtn) el.agentMaxBtn.addEventListener('click', toggleAgentMaximize);
+    if (el.agentNewBtn) el.agentNewBtn.addEventListener('click', () => { newAgentConversation().catch(() => {}); });
+
+    if (el.agentWindowHeader) {
+      el.agentWindowHeader.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || event.target.closest('button')) return;
+        if (state.agentWin.maximized || window.innerWidth <= 640) return;
+        const rect = el.agentWindow.getBoundingClientRect();
+        agentDragState = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top };
+        try { el.agentWindowHeader.setPointerCapture(event.pointerId); } catch (_) {}
+        el.agentWindow.classList.add('dragging');
+        event.preventDefault();
+      });
+      el.agentWindowHeader.addEventListener('pointermove', (event) => {
+        if (!agentDragState || event.pointerId !== agentDragState.pointerId) return;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const w = el.agentWindow.offsetWidth;
+        const h = el.agentWindow.offsetHeight;
+        const left = Math.max(4, Math.min(vw - w - 4, agentDragState.left + (event.clientX - agentDragState.startX)));
+        const top = Math.max(4, Math.min(vh - h - 4, agentDragState.top + (event.clientY - agentDragState.startY)));
+        el.agentWindow.style.left = left + 'px';
+        el.agentWindow.style.top = top + 'px';
+        state.agentWin.left = Math.round(left);
+        state.agentWin.top = Math.round(top);
+      });
+      const endDrag = (event) => {
+        if (!agentDragState) return;
+        try { el.agentWindowHeader.releasePointerCapture(agentDragState.pointerId); } catch (_) {}
+        agentDragState = null;
+        el.agentWindow.classList.remove('dragging');
+        saveAgentWindowPrefs();
+      };
+      el.agentWindowHeader.addEventListener('pointerup', endDrag);
+      el.agentWindowHeader.addEventListener('pointercancel', endDrag);
+      el.agentWindowHeader.addEventListener('dblclick', (event) => {
+        if (event.target.closest('button') || window.innerWidth <= 640) return;
+        toggleAgentMaximize();
+      });
+    }
+
+    if (el.agentResizeHandle) {
+      el.agentResizeHandle.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || state.agentWin.maximized || window.innerWidth <= 640) return;
+        const rect = el.agentWindow.getBoundingClientRect();
+        agentResizeState = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, width: rect.width, height: rect.height, left: rect.left, top: rect.top };
+        try { el.agentResizeHandle.setPointerCapture(event.pointerId); } catch (_) {}
+        el.agentWindow.classList.add('resizing');
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      el.agentResizeHandle.addEventListener('pointermove', (event) => {
+        if (!agentResizeState || event.pointerId !== agentResizeState.pointerId) return;
+        const maxW = Math.max(320, window.innerWidth - agentResizeState.left - 8);
+        const maxH = Math.max(420, window.innerHeight - agentResizeState.top - 8);
+        const width = Math.max(320, Math.min(maxW, agentResizeState.width + (event.clientX - agentResizeState.startX)));
+        const height = Math.max(420, Math.min(maxH, agentResizeState.height + (event.clientY - agentResizeState.startY)));
+        el.agentWindow.style.width = width + 'px';
+        el.agentWindow.style.height = height + 'px';
+        state.agentWin.width = Math.round(width);
+        state.agentWin.height = Math.round(height);
+      });
+      const endResize = (event) => {
+        if (!agentResizeState) return;
+        try { el.agentResizeHandle.releasePointerCapture(agentResizeState.pointerId); } catch (_) {}
+        agentResizeState = null;
+        el.agentWindow.classList.remove('resizing');
+        saveAgentWindowPrefs();
+      };
+      el.agentResizeHandle.addEventListener('pointerup', endResize);
+      el.agentResizeHandle.addEventListener('pointercancel', endResize);
+    }
+
+    window.addEventListener('resize', () => applyAgentWindowGeometry());
+    if (el.agentFrame) {
+      el.agentFrame.addEventListener('load', () => {
+        const src = el.agentFrame.src || '';
+        if (!src || src === 'about:blank') return;
+        setAgentWindowStatus(state.agentRunning ? 'Agent 正在处理…' : (state.agentError ? '连接异常' : '已连接'), !!state.agentError);
+      });
+    }
+    applyAgentWindowGeometry();
   }
 
   async function consumeAgentStream(res) {
@@ -1322,6 +1562,7 @@
                 state.settings.agentConversationId = conversationId;
                 persistNow();
                 console.info('[screenplay] Agent conversation_id:', conversationId);
+                setAgentWindowStatus('已连接，Agent 正在处理…');
                 openDifyEmbedConversation(conversationId, false).catch(() => {});
               }
               if (event && event.event === 'error') {
@@ -1340,9 +1581,15 @@
     else state.agentError = '';
     updateBadges();
     if (conversationId) {
-      try {
-        await openDifyEmbedConversation(conversationId, true);
-      } catch (_) {}
+      await openDifyEmbedConversation(conversationId, true).catch(() => {});
+    }
+    if (errorMessage) {
+      setAgentWindowStatus('处理异常', true);
+      if (el.agentWindowStatus) el.agentWindowStatus.title = errorMessage;
+    } else if (conversationId) {
+      setAgentWindowStatus('已就绪');
+    } else {
+      setAgentWindowStatus('未返回对话', true);
     }
     console.info('[screenplay] Agent stream finished', { conversationId: conversationId, error: errorMessage });
     if (errorMessage) showToast('Agent 自动处理提示：' + errorMessage);
@@ -1353,6 +1600,7 @@
   async function startAgentForSubmission(submissionId, target) {
     const app = getEmbedApiConfig();
     if (!app) return { ok: false, message: '未找到 Dify Agent 嵌入配置' };
+    setAgentWindowStatus('正在启动对话…');
     console.info('[screenplay] Agent API config:', { apiBase: app.apiBase, tokenPrefix: app.token.slice(0, 6) + '...' });
     const endUserId = state.settings.endUserId || window.__SCREENPLAY_END_USER_ID__ || newId('web');
     state.settings.endUserId = endUserId;
@@ -1604,9 +1852,11 @@
       try { localStorage.setItem('screenplayStudio.endUserId.v2', state.settings.endUserId); } catch (_) {}
     }
     if (!state.settings.agentConversationId) state.settings.agentConversationId = '';
+    loadAgentWindowPrefs();
     persistNow();
     initialStateForActive();
     bindEvents();
+    bindAgentWindowUI();
     renderEditor();
     renderProjectList();
     updateWordCount();
