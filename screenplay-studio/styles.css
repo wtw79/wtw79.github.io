@@ -272,7 +272,10 @@ select#blockTypeSelect { height: 29px; border-radius: 7px; border: 1px solid #3b
 @keyframes agentPulse { 0%,100% { box-shadow: 0 0 0 2px rgba(251,191,36,.18); opacity: 1; } 50% { box-shadow: 0 0 0 6px rgba(251,191,36,.05); opacity: .55; } }
 
 .agent-window { position: fixed; z-index: 92; display: flex; flex-direction: column; min-width: 320px; min-height: 420px; background: var(--panel); border: 1px solid #3d3d34; border-radius: 16px; overflow: hidden; box-shadow: 0 26px 80px rgba(0,0,0,.62); }
-.agent-window.maximized { left: 12px !important; top: 12px !important; width: calc(100vw - 24px) !important; height: calc(100vh - 24px) !important; min-width: 0; min-height: 0; }
+.agent-window.maximized { inset: 0 !important; left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; min-width: 0; min-height: 0; border-radius: 0; border: 0; }
+.agent-window:fullscreen { width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; min-width: 0; min-height: 0; border-radius: 0; border: 0; background: var(--panel); }
+.agent-window:fullscreen .agent-window-header, .agent-window.maximized .agent-window-header { cursor: default; }
+.agent-window:fullscreen .agent-resize-handle, .agent-window.maximized .agent-resize-handle { display: none; }
 .agent-window.dragging, .agent-window.resizing { user-select: none; }
 .agent-window-header { height: 56px; flex: 0 0 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 0 14px; background: linear-gradient(180deg,#23251f,#1b1c18); border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; }
 .agent-window.maximized .agent-window-header { cursor: default; }
@@ -288,7 +291,7 @@ select#blockTypeSelect { height: 29px; border-radius: 7px; border: 1px solid #3b
 .agent-win-btn:hover { background: #2e2f28; border-color: #45443b; color: #f4efe3; }
 .agent-window-body { flex: 1 1 auto; min-height: 0; background: #fff; position: relative; }
 .agent-iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
-.agent-resize-handle { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; z-index: 3; background: linear-gradient(135deg, transparent 0 48%, rgba(0,0,0,.38) 48% 54%, transparent 54% 64%, rgba(0,0,0,.38) 64% 70%, transparent 70% 80%, rgba(0,0,0,.38) 80% 86%, transparent 86%); border-bottom-right-radius: 16px; }
+.agent-resize-handle { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; cursor: nwse-resize; touch-action: none; z-index: 3; background: linear-gradient(135deg, transparent 0 48%, rgba(0,0,0,.38) 48% 54%, transparent 54% 64%, rgba(0,0,0,.38) 64% 70%, transparent 70% 80%, rgba(0,0,0,.38) 80% 86%, transparent 86%); border-bottom-right-radius: 16px; }
 .agent-window.maximized .agent-resize-handle, .agent-window.hidden .agent-resize-handle { display: none; }
 
 @media (max-width: 640px) {

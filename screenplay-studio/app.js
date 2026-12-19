@@ -72,9 +72,7 @@
     agentWindow: $('agentWindow'),
     agentWindowHeader: $('agentWindowHeader'),
     agentWindowStatus: $('agentWindowStatus'),
-    agentNewBtn: $('agentNewBtn'),
-    agentMaxBtn: $('agentMaxBtn'),
-    agentMinBtn: $('agentMinBtn'),
+    agentCloseBtn: $('agentCloseBtn'),
     agentFrame: $('agentFrame'),
     agentResizeHandle: $('agentResizeHandle')
   };
@@ -1350,10 +1348,6 @@
       el.agentWindow.style.width = state.agentWin.width + 'px';
       el.agentWindow.style.height = state.agentWin.height + 'px';
     }
-    if (el.agentMaxBtn) {
-      el.agentMaxBtn.textContent = maximized ? '⤡' : '⤢';
-      el.agentMaxBtn.title = maximized ? '还原窗口' : '放大窗口';
-    }
   }
 
   function setAgentWindowStatus(text, isError) {
@@ -1378,7 +1372,31 @@
     if (el.agentBubble) el.agentBubble.classList.remove('open');
   }
 
-  function toggleAgentMaximize() {
+  function isAgentFullscreen() {
+    return document.fullscreenElement === el.agentWindow || !!state.agentWin.maximized;
+  }
+
+  async function toggleAgentFullscreen() {
+    try {
+      if (document.fullscreenElement === el.agentWindow) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+      if (state.agentWin.maximized) {
+        state.agentWin.maximized = false;
+        applyAgentWindowGeometry();
+        saveAgentWindowPrefs();
+        return;
+      }
+      if (el.agentWindow && typeof el.agentWindow.requestFullscreen === 'function') {
+        await el.agentWindow.requestFullscreen();
+        return;
+      }
+    } catch (_) {}
+    // 浏览器不支持 Fullscreen API 时，退化为占满整个浏览器视口
     state.agentWin.maximized = !state.agentWin.maximized;
     applyAgentWindowGeometry();
     saveAgentWindowPrefs();
@@ -1390,14 +1408,6 @@
     if (current && current !== 'about:blank') return;
     setAgentWindowStatus('正在连接…');
     await openDifyEmbedConversation(state.settings.agentConversationId || '', true);
-  }
-
-  async function newAgentConversation() {
-    state.settings.agentConversationId = '';
-    state.agentError = '';
-    persistNow();
-    await openDifyEmbedConversation('', true);
-    setAgentWindowStatus('新对话');
   }
 
   async function openDifyEmbedConversation(conversationId, reloadIfSame) {
@@ -1446,14 +1456,12 @@
         hideAgentWindow();
       }
     });
-    if (el.agentMinBtn) el.agentMinBtn.addEventListener('click', hideAgentWindow);
-    if (el.agentMaxBtn) el.agentMaxBtn.addEventListener('click', toggleAgentMaximize);
-    if (el.agentNewBtn) el.agentNewBtn.addEventListener('click', () => { newAgentConversation().catch(() => {}); });
+    if (el.agentCloseBtn) el.agentCloseBtn.addEventListener('click', hideAgentWindow);
 
     if (el.agentWindowHeader) {
       el.agentWindowHeader.addEventListener('pointerdown', (event) => {
         if (event.button !== 0 || event.target.closest('button')) return;
-        if (state.agentWin.maximized || window.innerWidth <= 640) return;
+        if (isAgentFullscreen() || window.innerWidth <= 640) return;
         const rect = el.agentWindow.getBoundingClientRect();
         agentDragState = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top };
         try { el.agentWindowHeader.setPointerCapture(event.pointerId); } catch (_) {}
@@ -1484,13 +1492,13 @@
       el.agentWindowHeader.addEventListener('pointercancel', endDrag);
       el.agentWindowHeader.addEventListener('dblclick', (event) => {
         if (event.target.closest('button') || window.innerWidth <= 640) return;
-        toggleAgentMaximize();
+        toggleAgentFullscreen();
       });
     }
 
     if (el.agentResizeHandle) {
       el.agentResizeHandle.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || state.agentWin.maximized || window.innerWidth <= 640) return;
+        if (event.button !== 0 || isAgentFullscreen() || window.innerWidth <= 640) return;
         const rect = el.agentWindow.getBoundingClientRect();
         agentResizeState = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, width: rect.width, height: rect.height, left: rect.left, top: rect.top };
         try { el.agentResizeHandle.setPointerCapture(event.pointerId); } catch (_) {}
@@ -1521,6 +1529,14 @@
     }
 
     window.addEventListener('resize', () => applyAgentWindowGeometry());
+    document.addEventListener('fullscreenchange', () => {
+      if (document.fullscreenElement === el.agentWindow) {
+        setAgentWindowStatus(state.agentRunning ? 'Agent 正在处理…' : '全屏对话');
+      } else {
+        applyAgentWindowGeometry();
+        setAgentWindowStatus(state.agentRunning ? 'Agent 正在处理…' : (state.agentError ? '连接异常' : '已连接'), !!state.agentError);
+      }
+    });
     if (el.agentFrame) {
       el.agentFrame.addEventListener('load', () => {
         const src = el.agentFrame.src || '';

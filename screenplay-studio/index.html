@@ -76,7 +76,7 @@
 </button>
 
 <section id="agentWindow" class="agent-window hidden" aria-label="剧本智能体对话">
-  <header id="agentWindowHeader" class="agent-window-header" title="拖动移动窗口；双击放大/还原">
+  <header id="agentWindowHeader" class="agent-window-header" title="按住拖动整个窗口；双击切换全屏 / 还原；拖右下角调整窗口大小">
     <div class="agent-window-title">
       <span class="agent-window-avatar">🎬</span>
       <div class="agent-window-titletext">
@@ -85,9 +85,7 @@
       </div>
     </div>
     <div class="agent-window-actions">
-      <button id="agentNewBtn" class="agent-win-btn" type="button" title="新对话" aria-label="新对话">＋</button>
-      <button id="agentMaxBtn" class="agent-win-btn" type="button" title="放大 / 还原" aria-label="放大或还原">⤢</button>
-      <button id="agentMinBtn" class="agent-win-btn" type="button" title="收起" aria-label="收起">—</button>
+      <button id="agentCloseBtn" class="agent-win-btn" type="button" title="收起窗口（不会切换当前对话）" aria-label="收起窗口">×</button>
     </div>
   </header>
   <div class="agent-window-body">
@@ -176,7 +174,7 @@
       <h4>本地修改</h4>
       <p>页面上的编辑只保存在当前浏览器，不会自动写回知识库。可使用「放弃本地修改」恢复知识库最新版本，或点击「导出 .fountain」备份。</p>
       <h4>提交给 Agent</h4>
-      <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的「剧本智能体」按钮，手动发送「处理我刚提交的稿子」。小窗支持拖动标题栏移动、拖拽右下角调整大小、放大/还原、收起和新建对话。</p>
+      <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的「剧本智能体」按钮，手动发送「处理我刚提交的稿子」。小窗支持拖动标题栏移动、拖拽右下角调整整个窗口大小；双击标题栏切换全屏/还原（浏览器全屏，占满整个屏幕，Esc 或双击退出）；点右上角 × 收起，重新打开不会切换当前对话。</p>
       <h4>自动刷新</h4>
       <p>Agent 通过 <code>kb_write</code> 更新知识库后，页面下一次轮询会自动载入新版本；若你本地仍有未提交修改，则不会被覆盖。</p>
       <h4>Fountain 契约</h4>
