@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>剧本现场 · 当前项目剧本</title>
-<!-- 公开演示版：按用户要求内嵌 Knowledge API Key，任何访客都可以查看实时剧本；演示结束后请轮换 Key。 -->
+<!-- 公开演示版：按用户要求内嵌 Knowledge API Key，任何访客都可以编辑/新建/删除项目并查看实时剧本；演示结束后请轮换 Key。 -->
 <style>
   :root {
     --shell: #12110f;
@@ -203,6 +203,22 @@
   .modal-card input:focus { border-color: #9c742b; box-shadow: 0 0 0 3px rgba(217,164,65,.12); }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
+  .editor-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 18px; border: 1px solid #e1d4bc; border-radius: 10px; background: rgba(255,255,255,.38); flex: 0 0 auto; }
+  .mode-hint { color: #897655; font-size: 11.5px; letter-spacing: .02em; }
+  .editor-buttons { display: flex; gap: 7px; flex-wrap: wrap; }
+  .paper-btn { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid #cdbb95; background: #fffaf0; color: #5d471d; font-size: 12px; cursor: pointer; font-family: var(--sans); font-weight: 600; transition: background .15s, transform .1s; }
+  .paper-btn:hover { background: #fff3d8; }
+  .paper-btn:active { transform: translateY(1px); }
+  .paper-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  .paper-btn.primary-paper { background: linear-gradient(135deg, #e0ad4d, #b47b1b); border-color: transparent; color: #201607; }
+  .paper-btn.primary-paper:hover { background: linear-gradient(135deg, #edbd62, #c88c25); }
+  .paper-btn.danger { color: #8f2b2b; border-color: #dfb2b2; background: #fff7f7; }
+  .paper-btn.danger:hover { background: #fff0f0; }
+  .script-editor { width: 100%; min-height: 520px; flex: 1 1 auto; resize: vertical; border: 1px solid #d8c7a4; border-radius: 10px; background: #fffdf7; color: #27221a; font-family: var(--serif); font-size: var(--script-size); line-height: 1.85; padding: 18px 20px; outline: none; box-shadow: inset 0 1px 4px rgba(90,70,30,.06); }
+  .script-editor:focus { border-color: #b48834; box-shadow: 0 0 0 3px rgba(180,136,52,.14); }
+  .btn.danger-btn { background: #b93c3c; color: #fff; border-color: transparent; }
+  .btn.danger-btn:hover { background: #cf4c4c; border-color: transparent; }
+
   @media (max-width: 1160px) {
     .workspace { grid-template-columns: minmax(0, 1fr) 380px; }
     .paper { padding: 42px 42px 32px; }
@@ -267,6 +283,23 @@
           </div>
           <div class="rule"></div>
 
+          <div id="viewToolbar" class="editor-toolbar">
+            <div class="mode-hint" id="modeHint">阅读模式 · 可编辑并保存到知识库</div>
+            <div class="editor-buttons">
+              <button id="editBtn" class="paper-btn" type="button">编辑剧本</button>
+              <button id="newProjectBtn" class="paper-btn" type="button">新建项目</button>
+              <button id="deleteProjectBtn" class="paper-btn danger" type="button">删除当前</button>
+            </div>
+          </div>
+          <div id="editToolbar" class="editor-toolbar hidden">
+            <div class="mode-hint">编辑模式 · 保存后编剧智能体可读取</div>
+            <div class="editor-buttons">
+              <button id="cancelEditBtn" class="paper-btn" type="button">取消</button>
+              <button id="saveEditBtn" class="paper-btn primary-paper" type="button">保存修改</button>
+            </div>
+          </div>
+          <textarea id="scriptEditor" class="script-editor hidden" spellcheck="false" aria-label="剧本编辑器"></textarea>
+
           <div id="errorBanner" class="banner error hidden" role="alert"></div>
 
           <div id="loadingState" class="state-card">
@@ -326,6 +359,27 @@
     </aside>
   </main>
 </div>
+<div id="newProjectModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="newProjectTitleLabel">
+  <div class="modal-card">
+    <h3 id="newProjectTitleLabel">新建项目</h3>
+    <p>输入项目名称。创建后会写入知识库「剧本库」，并自动切换为当前项目。</p>
+    <input id="newProjectTitle" type="text" maxlength="80" autocomplete="off" placeholder="例如：项目：新剧本">
+    <div class="modal-actions">
+      <button id="newProjectCancel" class="btn ghost" type="button">取消</button>
+      <button id="newProjectCreate" class="btn primary" type="button">创建项目</button>
+    </div>
+  </div>
+</div>
+<div id="deleteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+  <div class="modal-card">
+    <h3 id="deleteModalTitle">删除当前项目？</h3>
+    <p id="deleteModalText">删除后无法恢复。</p>
+    <div class="modal-actions">
+      <button id="deleteCancel" class="btn ghost" type="button">取消</button>
+      <button id="deleteConfirm" class="btn danger-btn" type="button">确认删除</button>
+    </div>
+  </div>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="keyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
   <div class="modal-card">
@@ -339,17 +393,18 @@
   </div>
 </div>
 <script>
-(() => {
+﻿(() => {
   'use strict';
 
   const CONFIG = {
     apiBase: 'https://api.dify.ai/v1',
     datasetId: '4d690acb-7e2e-4c35-8f16-4a6b8b4bb256',
     knowledgeApiKey: 'dataset-VZ94mX8X4tJ4EmWDJE2pUpup',
-    preferredTitle: '当前项目剧本',
+    preferredTitle: '项目：停摆的钟',
     pollMs: 5000,
     chatEmbedUrl: 'https://udify.app/agent/9mMESbY7SLLR50IJ',
-    snapshotUrl: './script.txt'
+    snapshotUrl: './script.txt',
+    stateDocName: '__页面状态__'
   };
 
   const STORAGE_KEYS = {
@@ -383,6 +438,23 @@
     emptyState: $('emptyState'),
     scriptContent: $('scriptContent'),
     lastSync: $('lastSync'),
+    viewToolbar: $('viewToolbar'),
+    editToolbar: $('editToolbar'),
+    modeHint: $('modeHint'),
+    editBtn: $('editBtn'),
+    newProjectBtn: $('newProjectBtn'),
+    deleteProjectBtn: $('deleteProjectBtn'),
+    cancelEditBtn: $('cancelEditBtn'),
+    saveEditBtn: $('saveEditBtn'),
+    scriptEditor: $('scriptEditor'),
+    newProjectModal: $('newProjectModal'),
+    newProjectTitle: $('newProjectTitle'),
+    newProjectCancel: $('newProjectCancel'),
+    newProjectCreate: $('newProjectCreate'),
+    deleteModal: $('deleteModal'),
+    deleteModalText: $('deleteModalText'),
+    deleteCancel: $('deleteCancel'),
+    deleteConfirm: $('deleteConfirm'),
     copyPromptBtn: $('copyPromptBtn'),
     chatConfigBtn: $('chatConfigBtn'),
     chatOpenLink: $('chatOpenLink'),
@@ -394,21 +466,26 @@
   };
 
   const state = {
-    documents: [],
+    allDocs: [],
+    scripts: [],
+    stateDoc: null,
     selectedId: null,
     selectedName: '',
-    pinned: false,
+    pointerId: null,
+    stateSignature: '',
     content: '',
+    contentSignature: '',
     optionsSignature: '',
+    editing: false,
+    saving: false,
+    knowledgeKey: '',
+    mode: 'snapshot',
     initialized: false,
     busy: false,
     timer: null,
     toastTimer: null,
     flashTimer: null,
     fontSize: 18,
-    knowledgeKey: '',
-    mode: 'snapshot',
-    contentSignature: '',
     lastFetchErrorAt: 0
   };
 
@@ -433,7 +510,9 @@
     const pad = (n) => String(n).padStart(2, '0');
     return (date.getMonth() + 1) + '/' + date.getDate() + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
-
+  function hasLiveKey() {
+    return Boolean(state.knowledgeKey && state.knowledgeKey.trim());
+  }
   function setSyncState(kind, text) {
     el.syncState.className = 'sync-state ' + kind;
     el.syncText.textContent = text;
@@ -442,7 +521,7 @@
     el.toast.textContent = message;
     el.toast.classList.add('show');
     clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+    state.toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2400);
   }
   function flashPaper() {
     el.paper.classList.add('flash');
@@ -450,10 +529,15 @@
     state.flashTimer = setTimeout(() => el.paper.classList.remove('flash'), 950);
   }
 
-  async function apiFetch(path) {
+  async function apiRequest(path, options) {
+    const opts = options || {};
     const base = CONFIG.apiBase.replace(/\/+$/, '');
+    const headers = { Authorization: 'Bearer ' + state.knowledgeKey };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await fetch(base + path, {
-      headers: { Authorization: 'Bearer ' + state.knowledgeKey },
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       cache: 'no-store'
     });
     if (!res.ok) {
@@ -464,64 +548,49 @@
       } catch (_) {}
       throw new Error('HTTP ' + res.status + detail);
     }
-    return res.json();
+    if (res.status === 204) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
   }
-
-  async function listDocuments() {
-    const id = encodeURIComponent(CONFIG.datasetId);
-    const data = await apiFetch('/datasets/' + id + '/documents?page=1&limit=100');
+  async function apiFetch(path) {
+    return apiRequest(path, { method: 'GET' });
+  }
+  async function listAllDocuments() {
+    const ds = encodeURIComponent(CONFIG.datasetId);
+    const data = await apiFetch('/datasets/' + ds + '/documents?page=1&limit=100');
     return Array.isArray(data.data) ? data.data.slice() : [];
   }
-
+  function docSignature(doc) {
+    const uploadId = doc && doc.data_source_info && doc.data_source_info.upload_file_id
+      ? doc.data_source_info.upload_file_id
+      : '';
+    return [
+      doc && doc.id ? doc.id : '',
+      doc && doc.name ? doc.name : '',
+      doc && doc.word_count ? doc.word_count : 0,
+      doc && doc.tokens ? doc.tokens : 0,
+      doc && doc.indexing_status ? doc.indexing_status : '',
+      uploadId
+    ].join('|');
+  }
+  function isStateDoc(doc) {
+    return normalizeName(doc && doc.name).startsWith(CONFIG.stateDocName);
+  }
+  function stateDocName(docId) {
+    return CONFIG.stateDocName + '::' + (docId || '');
+  }
+  function pointerFromStateDoc(doc) {
+    if (!doc || !isStateDoc(doc)) return '';
+    const name = normalizeName(doc.name);
+    const rest = name.slice(CONFIG.stateDocName.length).replace(/^[:：]+/, '').trim();
+    return rest || '';
+  }
+  function findStateDoc(docs) {
+    const list = docs.filter(isStateDoc).sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0));
+    return list[0] || null;
+  }
   function sortNewest(docs) {
     return docs.slice().sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0));
-  }
-
-  function chooseDocument(docs) {
-    if (!docs.length) return null;
-    const newest = sortNewest(docs);
-    if (state.pinned && state.selectedId) {
-      const pinned = newest.find((d) => d.id === state.selectedId);
-      if (pinned) return pinned;
-      state.pinned = false;
-    }
-    const target = normalizeName(CONFIG.preferredTitle);
-    const exact = newest.filter((d) => normalizeName(d.name) === target);
-    if (exact.length) return exact[0];
-    if (state.selectedId) {
-      const current = newest.find((d) => d.id === state.selectedId);
-      if (current) return current;
-    }
-    return newest[0];
-  }
-
-  function renderDocOptions(docs, selectedId) {
-    const sorted = sortNewest(docs);
-    const signature = sorted.map((d) => [d.id, d.name || '', d.created_at || '', d.indexing_status || ''].join('|')).join('~');
-    if (signature === state.optionsSignature) {
-      el.docSelect.value = selectedId || '';
-      return;
-    }
-    state.optionsSignature = signature;
-    el.docSelect.replaceChildren();
-    if (!sorted.length) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = '暂无文档';
-      el.docSelect.appendChild(opt);
-      return;
-    }
-    const target = normalizeName(CONFIG.preferredTitle);
-    sorted.forEach((doc) => {
-      const opt = document.createElement('option');
-      opt.value = doc.id;
-      const suffix = normalizeName(doc.name) === target ? ' · 当前剧本' : '';
-      opt.textContent = (doc.name || '(未命名文档)') + suffix;
-      const created = formatCreated(doc.created_at);
-      opt.title = created ? '创建时间 ' + created : '';
-      el.docSelect.appendChild(opt);
-    });
-    el.docSelect.value = selectedId || '';
   }
 
   async function fetchDocumentText(docId) {
@@ -592,7 +661,7 @@
         return;
       }
       const match = line.match(/^(\s*)([A-Za-z\u4e00-\u9fa5·][A-Za-z0-9\u4e00-\u9fa5·]{0,7})((?:（[^）]{0,24}）|\([^)]{0,24}\))?)([：:])(.*)$/);
-      const nonSpeaker = ['类型', '题材', '人物', '时间', '地点', '场景', '视觉母题', '主题', '备注', '说明', '道具', '服装', '化妆', '片名', '编剧', '导演', '版本', '提示', '注'];
+      const nonSpeaker = ['类型', '题材', '人物', '时间', '地点', '场景', '视觉母题', '主题', '备注', '说明', '道具', '服装', '化妆', '片名', '编剧', '导演', '版本', '提示', '注', '时长'];
       if (match && match[5].trim().length > 0 && !nonSpeaker.includes(match[2])) {
         row.classList.add('dialogue');
         if (match[1]) row.appendChild(document.createTextNode(match[1]));
@@ -627,9 +696,77 @@
     el.progressBar.style.width = pct.toFixed(2) + '%';
   }
 
+  function syncEditControls() {
+    const live = hasLiveKey();
+    const hasSelected = Boolean(state.selectedId);
+    el.editBtn.disabled = !(live && hasSelected) || state.editing;
+    el.deleteProjectBtn.disabled = !(live && hasSelected) || state.editing;
+    el.newProjectBtn.disabled = !live || state.editing;
+    if (!live) el.modeHint.textContent = '公开快照 · 连接知识库后可编辑';
+    else if (state.editing) el.modeHint.textContent = '编辑模式 · 保存后编剧智能体可读取';
+    else if (!hasSelected) el.modeHint.textContent = '暂无项目 · 点击「新建项目」开始';
+    else el.modeHint.textContent = '阅读模式 · 可编辑并保存到知识库';
+  }
+
+  function renderDocOptions(scripts, selectedId) {
+    const sorted = sortNewest(scripts);
+    const signature = sorted.map(docSignature).join('~');
+    if (signature === state.optionsSignature) {
+      el.docSelect.value = selectedId || '';
+      return;
+    }
+    state.optionsSignature = signature;
+    el.docSelect.replaceChildren();
+    if (!sorted.length) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '暂无项目';
+      el.docSelect.appendChild(opt);
+      el.docSelect.disabled = true;
+      return;
+    }
+    const target = normalizeName(CONFIG.preferredTitle);
+    sorted.forEach((doc) => {
+      const opt = document.createElement('option');
+      opt.value = doc.id;
+      const suffix = normalizeName(doc.name) === target || (target && normalizeName(doc.name).includes(target)) ? ' · 示例项目' : '';
+      opt.textContent = (doc.name || '(未命名项目)') + suffix;
+      const created = formatCreated(doc.created_at);
+      opt.title = created ? '创建时间 ' + created : '';
+      el.docSelect.appendChild(opt);
+    });
+    el.docSelect.disabled = false;
+    el.docSelect.value = selectedId || '';
+  }
+
+  function chooseDocument(scripts) {
+    if (!scripts.length) return null;
+    const newest = sortNewest(scripts);
+    if (state.pinned && state.selectedId) {
+      const current = newest.find((d) => d.id === state.selectedId);
+      if (current) return current;
+      state.pinned = false;
+    }
+    const target = normalizeName(CONFIG.preferredTitle);
+    const exact = newest.filter((d) => normalizeName(d.name) === target);
+    if (exact.length) return exact[0];
+    if (target) {
+      const partial = newest.filter((d) => normalizeName(d.name).includes(target));
+      if (partial.length) return partial[0];
+    }
+    if (state.selectedId) {
+      const current = newest.find((d) => d.id === state.selectedId);
+      if (current) return current;
+    }
+    return newest[0];
+  }
+
   function showEmptyState() {
     el.loadingState.classList.add('hidden');
     el.scriptContent.classList.add('hidden');
+    el.scriptEditor.classList.add('hidden');
+    el.editToolbar.classList.add('hidden');
+    el.viewToolbar.classList.remove('hidden');
     el.errorBanner.classList.add('hidden');
     el.emptyState.classList.remove('hidden');
     el.docTitle.textContent = CONFIG.preferredTitle;
@@ -637,23 +774,61 @@
     el.docStatus.className = 'status-pill';
     el.docChars.textContent = '0 字';
     el.lastSync.textContent = '等待剧本写入';
-    document.title = '剧本现场 · 当前项目剧本';
+    document.title = '剧本现场 · ' + CONFIG.preferredTitle;
     setSyncState('wait', '等待剧本');
+    state.editing = false;
+    syncEditControls();
   }
 
-  function hasLiveKey() {
-    return Boolean(state.knowledgeKey && state.knowledgeKey.trim());
+  async function writePageState(docId, title) {
+    if (!hasLiveKey()) return false;
+    const ds = encodeURIComponent(CONFIG.datasetId);
+    const newName = stateDocName(docId);
+    let stateDoc = state.stateDoc;
+    if (!stateDoc) {
+      const all = await listAllDocuments();
+      stateDoc = findStateDoc(all);
+      state.stateDoc = stateDoc;
+    }
+    const body = {
+      name: newName,
+      text: docId || 'none',
+      doc_form: 'text_model',
+      process_rule: { mode: 'automatic' }
+    };
+    if (stateDoc) {
+      await apiRequest('/datasets/' + ds + '/documents/' + encodeURIComponent(stateDoc.id) + '/update-by-text', {
+        method: 'POST',
+        body: body
+      });
+      stateDoc.name = newName;
+    } else {
+      const created = await apiRequest('/datasets/' + ds + '/document/create-by-text', {
+        method: 'POST',
+        body: Object.assign({ indexing_technique: 'high_quality' }, body)
+      });
+      state.stateDoc = created && created.document ? created.document : null;
+    }
+    state.pointerId = docId || null;
+    state.stateSignature = '';
+    return true;
   }
 
   async function loadSnapshot() {
     state.mode = 'snapshot';
+    state.editing = false;
+    el.viewToolbar.classList.remove('hidden');
+    el.editToolbar.classList.add('hidden');
+    el.scriptEditor.classList.add('hidden');
     try {
       const res = await fetch(CONFIG.snapshotUrl, { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const text = (await res.text()).replace(/^\uFEFF/, '');
       if (!text.trim()) throw new Error('empty snapshot');
+      state.scripts = [];
       state.selectedId = null;
       state.selectedName = CONFIG.preferredTitle;
+      state.pointerId = null;
       state.content = text;
       state.contentSignature = 'snapshot';
       el.docSelect.disabled = true;
@@ -675,6 +850,7 @@
       setSyncState('wait', '快照模式');
       document.title = '剧本现场 · ' + CONFIG.preferredTitle;
       state.initialized = true;
+      syncEditControls();
     } catch (err) {
       el.loadingState.classList.add('hidden');
       el.scriptContent.classList.add('hidden');
@@ -693,6 +869,7 @@
       el.lastSync.textContent = '等待连接知识库';
       setSyncState('wait', '未连接');
       state.initialized = true;
+      syncEditControls();
     }
   }
 
@@ -701,11 +878,9 @@
     el.keyModal.classList.remove('hidden');
     setTimeout(() => el.keyInput.focus(), 40);
   }
-
   function closeKeyModal() {
     el.keyModal.classList.add('hidden');
   }
-
   function applyKnowledgeKey(raw) {
     const key = String(raw || '').trim();
     if (!key) {
@@ -719,14 +894,19 @@
     closeKeyModal();
     state.pinned = false;
     state.selectedId = null;
+    state.pointerId = null;
+    state.stateSignature = '';
     state.content = '';
     state.contentSignature = '';
     state.optionsSignature = '';
+    state.editing = false;
     el.docSelect.disabled = false;
     el.emptyState.classList.add('hidden');
     el.scriptContent.classList.add('hidden');
+    el.scriptEditor.classList.add('hidden');
     el.errorBanner.classList.add('hidden');
     el.loadingState.classList.remove('hidden');
+    syncEditControls();
     refresh(true);
     notify('已连接实时知识库');
     return true;
@@ -734,6 +914,7 @@
 
   async function refresh(manual) {
     if (state.busy) return;
+    if (state.editing && !manual) return;
     state.busy = true;
     if (!hasLiveKey()) {
       try { await loadSnapshot(); } finally { state.busy = false; }
@@ -745,9 +926,24 @@
     }
     if (!state.initialized) setSyncState('wait', '连接中');
     try {
-      const docs = await listDocuments();
-      state.documents = docs;
-      const selected = chooseDocument(docs);
+      const all = await listAllDocuments();
+      state.allDocs = all;
+      const stateDoc = findStateDoc(all);
+      state.stateDoc = stateDoc;
+      const scripts = all.filter((d) => !isStateDoc(d));
+      state.scripts = scripts;
+
+      if (stateDoc) {
+        const pointer = pointerFromStateDoc(stateDoc);
+        state.pointerId = pointer || null;
+      } else {
+        state.pointerId = null;
+      }
+
+      let selected = null;
+      if (state.pointerId) selected = scripts.find((d) => d.id === state.pointerId) || null;
+      if (!selected) selected = chooseDocument(scripts);
+
       const switched = !selected || selected.id !== state.selectedId;
       if (selected) {
         state.selectedId = selected.id;
@@ -756,29 +952,20 @@
         state.selectedId = null;
         state.selectedName = '';
       }
-      el.docSelect.disabled = false;
-      state.mode = 'live';
-      renderDocOptions(docs, state.selectedId);
+      renderDocOptions(scripts, state.selectedId);
 
       if (!selected) {
         state.content = '';
+        state.contentSignature = '';
         showEmptyState();
         state.initialized = true;
+        state.lastFetchErrorAt = 0;
+        setSyncState('ok', '实时同步');
         return;
       }
 
-      const uploadFileId = selected.data_source_info && selected.data_source_info.upload_file_id
-        ? selected.data_source_info.upload_file_id
-        : '';
-      const signature = [
-        selected.id,
-        selected.name || '',
-        selected.word_count || 0,
-        selected.tokens || 0,
-        selected.indexing_status || '',
-        uploadFileId
-      ].join('|');
-      const mustFetch = switched || !state.content || signature !== state.contentSignature;
+      const sig = docSignature(selected);
+      const mustFetch = switched || !state.content || sig !== state.contentSignature;
       let text = state.content;
       if (mustFetch) {
         const fetched = await fetchDocumentText(selected.id);
@@ -786,7 +973,7 @@
         const contentChanged = switched || fetched !== previous;
         text = fetched;
         state.content = text;
-        state.contentSignature = signature;
+        state.contentSignature = sig;
         if (contentChanged) {
           renderScript(text);
           if (!switched && state.initialized) {
@@ -799,7 +986,7 @@
           }
         }
       } else {
-        state.contentSignature = signature;
+        state.contentSignature = sig;
       }
 
       el.docTitle.textContent = selected.name || CONFIG.preferredTitle;
@@ -811,11 +998,17 @@
       el.loadingState.classList.add('hidden');
       el.emptyState.classList.add('hidden');
       el.errorBanner.classList.add('hidden');
-      el.scriptContent.classList.remove('hidden');
+      if (!state.editing) {
+        el.scriptEditor.classList.add('hidden');
+        el.editToolbar.classList.add('hidden');
+        el.viewToolbar.classList.remove('hidden');
+        el.scriptContent.classList.remove('hidden');
+      }
       setSyncState('ok', '实时同步');
       document.title = (selected.name || '剧本') + ' · 剧本现场';
       state.lastFetchErrorAt = 0;
       state.initialized = true;
+      syncEditControls();
     } catch (err) {
       el.loadingState.classList.add('hidden');
       const errMsg = err && err.message ? err.message : String(err);
@@ -830,11 +1023,198 @@
         el.scriptContent.classList.add('hidden');
       } else {
         el.scriptContent.classList.remove('hidden');
+        el.editToolbar.classList.add('hidden');
+        el.scriptEditor.classList.add('hidden');
+        el.viewToolbar.classList.remove('hidden');
       }
       state.lastFetchErrorAt = Date.now();
       setSyncState('error', '同步失败');
+      syncEditControls();
     } finally {
       state.busy = false;
+    }
+  }
+
+  function beginEdit() {
+    if (!hasLiveKey() || !state.selectedId) {
+      notify('当前不可编辑');
+      return;
+    }
+    state.editing = true;
+    el.scriptEditor.value = state.content;
+    el.scriptContent.classList.add('hidden');
+    el.scriptEditor.classList.remove('hidden');
+    el.viewToolbar.classList.add('hidden');
+    el.editToolbar.classList.remove('hidden');
+    el.emptyState.classList.add('hidden');
+    el.errorBanner.classList.add('hidden');
+    syncEditControls();
+    el.scriptEditor.focus();
+  }
+
+  function cancelEdit() {
+    state.editing = false;
+    el.scriptEditor.classList.add('hidden');
+    if (state.content) el.scriptContent.classList.remove('hidden');
+    el.viewToolbar.classList.remove('hidden');
+    el.editToolbar.classList.add('hidden');
+    renderScript(state.content);
+    syncEditControls();
+  }
+
+  async function saveEdit() {
+    if (state.saving) return;
+    const content = el.scriptEditor.value;
+    if (!content.trim()) {
+      notify('剧本内容不能为空');
+      return;
+    }
+    const selected = state.scripts.find((d) => d.id === state.selectedId);
+    const name = (selected && selected.name) || state.selectedName || '未命名项目';
+    state.saving = true;
+    el.saveEditBtn.disabled = true;
+    el.saveEditBtn.textContent = '保存中...';
+    try {
+      const ds = encodeURIComponent(CONFIG.datasetId);
+      await apiRequest('/datasets/' + ds + '/documents/' + encodeURIComponent(state.selectedId) + '/update-by-text', {
+        method: 'POST',
+        body: {
+          name: name,
+          text: content,
+          doc_form: 'text_model',
+          process_rule: { mode: 'automatic' }
+        }
+      });
+      state.content = content;
+      state.contentSignature = '';
+      state.editing = false;
+      el.scriptEditor.classList.add('hidden');
+      el.scriptContent.classList.remove('hidden');
+      el.viewToolbar.classList.remove('hidden');
+      el.editToolbar.classList.add('hidden');
+      renderScript(content);
+      el.docChars.textContent = content.replace(/\s/g, '').length + ' 字';
+      notify('已保存到知识库，编剧智能体可读取最新内容');
+      state.lastFetchErrorAt = 0;
+      syncEditControls();
+      refresh(true);
+    } catch (err) {
+      notify('保存失败：' + (err && err.message ? err.message : String(err)));
+    } finally {
+      state.saving = false;
+      el.saveEditBtn.disabled = false;
+      el.saveEditBtn.textContent = '保存修改';
+    }
+  }
+
+  function openNewProjectModal() {
+    if (!hasLiveKey()) {
+      notify('请先连接知识库');
+      return;
+    }
+    el.newProjectTitle.value = '';
+    el.newProjectModal.classList.remove('hidden');
+    setTimeout(() => el.newProjectTitle.focus(), 40);
+  }
+  function closeNewProjectModal() {
+    el.newProjectModal.classList.add('hidden');
+  }
+
+  async function createProject() {
+    if (state.saving) return;
+    const title = el.newProjectTitle.value.trim();
+    if (!title) {
+      notify('请输入项目名称');
+      return;
+    }
+    state.saving = true;
+    el.newProjectCreate.disabled = true;
+    el.newProjectCreate.textContent = '创建中...';
+    try {
+      const ds = encodeURIComponent(CONFIG.datasetId);
+      const template = '# ' + title + '\n\n类型：\n时长：\n人物：\n- \n\n## 场景 1 内景 地点 时间\n\n（开始写作）\n';
+      const created = await apiRequest('/datasets/' + ds + '/document/create-by-text', {
+        method: 'POST',
+        body: {
+          name: title,
+          text: template,
+          indexing_technique: 'high_quality',
+          doc_form: 'text_model',
+          doc_language: 'Chinese',
+          process_rule: { mode: 'automatic' }
+        }
+      });
+      const newDoc = created && created.document ? created.document : null;
+      const newId = newDoc && newDoc.id ? newDoc.id : null;
+      closeNewProjectModal();
+      if (newId) {
+        state.pinned = false;
+        state.pointerId = newId;
+        state.selectedId = newId;
+        state.selectedName = title;
+        state.content = template;
+        state.contentSignature = '';
+        state.optionsSignature = '';
+        el.readerScroll.scrollTop = 0;
+        updateProgress();
+        try { await writePageState(newId, title); } catch (_) { notify('项目已创建，但页面状态同步失败'); }
+        notify('项目已创建并切换为当前项目');
+        await refresh(true);
+      } else {
+        notify('项目创建成功，但未返回文档 ID');
+        refresh(true);
+      }
+    } catch (err) {
+      notify('创建失败：' + (err && err.message ? err.message : String(err)));
+    } finally {
+      state.saving = false;
+      el.newProjectCreate.disabled = false;
+      el.newProjectCreate.textContent = '创建项目';
+    }
+  }
+
+  function openDeleteModal() {
+    if (!hasLiveKey() || !state.selectedId) return;
+    const name = state.selectedName || '当前项目';
+    el.deleteModalText.textContent = '将删除「' + name + '」，该操作会从知识库移除文档且无法恢复。';
+    el.deleteModal.classList.remove('hidden');
+    setTimeout(() => el.deleteConfirm.focus(), 40);
+  }
+  function closeDeleteModal() {
+    el.deleteModal.classList.add('hidden');
+  }
+
+  async function confirmDelete() {
+    if (state.saving || !state.selectedId) return;
+    const targetId = state.selectedId;
+    const targetName = state.selectedName || '当前项目';
+    state.saving = true;
+    el.deleteConfirm.disabled = true;
+    el.deleteConfirm.textContent = '删除中...';
+    try {
+      const ds = encodeURIComponent(CONFIG.datasetId);
+      await apiRequest('/datasets/' + ds + '/documents/' + encodeURIComponent(targetId), { method: 'DELETE' });
+      const remaining = state.scripts.filter((d) => d.id !== targetId);
+      state.pinned = false;
+      const next = chooseDocument(remaining);
+      state.scripts = remaining;
+      state.optionsSignature = '';
+      state.content = '';
+      state.contentSignature = '';
+      state.selectedId = next ? next.id : null;
+      state.selectedName = next ? (next.name || '') : '';
+      state.pointerId = next ? next.id : null;
+      closeDeleteModal();
+      try { await writePageState(next ? next.id : '', next ? next.name : ''); } catch (_) {}
+      notify('已删除项目：' + targetName);
+      await refresh(true);
+    } catch (err) {
+      notify('删除失败：' + (err && err.message ? err.message : String(err)));
+      closeDeleteModal();
+    } finally {
+      state.saving = false;
+      el.deleteConfirm.disabled = false;
+      el.deleteConfirm.textContent = '确认删除';
     }
   }
 
@@ -860,7 +1240,6 @@
     if (persist) writeStorage(STORAGE_KEYS.chatUrl, url);
     return true;
   }
-
   function showChatSetup(focus) {
     const current = el.chatFrame.getAttribute('src') || '';
     if (current) el.chatUrlInput.value = current;
@@ -868,7 +1247,6 @@
     el.chatFrame.classList.add('hidden');
     if (focus) el.chatUrlInput.focus();
   }
-
   function initChat() {
     const saved = readStorage(STORAGE_KEYS.chatUrl);
     const initial = saved || CONFIG.chatEmbedUrl || '';
@@ -879,35 +1257,86 @@
       el.chatFrame.classList.add('hidden');
     }
   }
-
   function startPolling() {
     clearInterval(state.timer);
-    const ms = Math.max(2000, Number(CONFIG.pollMs) || 4000);
+    const ms = Math.max(2000, Number(CONFIG.pollMs) || 5000);
     state.timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && hasLiveKey()) refresh(false);
+      if (document.visibilityState === 'visible' && hasLiveKey() && !state.editing) refresh(false);
     }, ms);
   }
 
   el.refreshBtn.addEventListener('click', () => refresh(true));
+  el.editBtn.addEventListener('click', beginEdit);
+  el.cancelEditBtn.addEventListener('click', cancelEdit);
+  el.saveEditBtn.addEventListener('click', saveEdit);
+  el.newProjectBtn.addEventListener('click', openNewProjectModal);
+  el.deleteProjectBtn.addEventListener('click', openDeleteModal);
+  el.newProjectCancel.addEventListener('click', closeNewProjectModal);
+  el.newProjectCreate.addEventListener('click', createProject);
+  el.deleteCancel.addEventListener('click', closeDeleteModal);
+  el.deleteConfirm.addEventListener('click', confirmDelete);
 
-  el.autoBtn.addEventListener('click', () => {
+  el.newProjectTitle.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      createProject();
+    } else if (event.key === 'Escape') {
+      closeNewProjectModal();
+    }
+  });
+  el.newProjectModal.addEventListener('click', (event) => {
+    if (event.target === el.newProjectModal) closeNewProjectModal();
+  });
+  el.deleteModal.addEventListener('click', (event) => {
+    if (event.target === el.deleteModal) closeDeleteModal();
+  });
+
+  el.docSelect.addEventListener('change', async () => {
+    if (state.editing) {
+      notify('请先保存或取消编辑');
+      el.docSelect.value = state.selectedId || '';
+      return;
+    }
+    const id = el.docSelect.value;
+    if (!id) return;
+    const doc = state.scripts.find((d) => d.id === id);
     state.pinned = false;
-    state.selectedId = null;
+    state.selectedId = id;
+    state.selectedName = doc ? (doc.name || '') : '';
+    state.pointerId = id;
     state.content = '';
     state.contentSignature = '';
     el.readerScroll.scrollTop = 0;
     updateProgress();
+    try {
+      await writePageState(id, state.selectedName);
+    } catch (err) {
+      notify('页面状态同步失败：' + (err && err.message ? err.message : String(err)));
+    }
     refresh(true);
   });
 
-  el.docSelect.addEventListener('change', () => {
-    if (!el.docSelect.value) return;
-    state.selectedId = el.docSelect.value;
-    state.pinned = true;
+  el.autoBtn.addEventListener('click', async () => {
+    if (state.editing) {
+      notify('请先保存或取消编辑');
+      return;
+    }
+    const target = state.scripts.find((d) => normalizeName(d.name) === normalizeName(CONFIG.preferredTitle)) || sortNewest(state.scripts)[0];
+    if (!target) {
+      notify('还没有项目');
+      return;
+    }
+    state.pinned = false;
+    state.selectedId = target.id;
+    state.selectedName = target.name || '';
+    state.pointerId = target.id;
     state.content = '';
     state.contentSignature = '';
     el.readerScroll.scrollTop = 0;
     updateProgress();
+    try {
+      await writePageState(target.id, target.name || '');
+    } catch (_) {}
     refresh(true);
   });
 
@@ -925,22 +1354,14 @@
   });
 
   el.chatConfigBtn.addEventListener('click', () => showChatSetup(true));
-
   el.chatUrlSave.addEventListener('click', () => {
     if (setChatUrl(el.chatUrlInput.value, true)) notify('聊天栏已加载');
   });
-
   el.chatUrlInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
       if (setChatUrl(el.chatUrlInput.value, true)) notify('聊天栏已加载');
     }
-  });
-
-  el.readerScroll.addEventListener('scroll', updateProgress, { passive: true });
-  window.addEventListener('resize', updateProgress);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refresh(false);
   });
 
   el.keyBtn.addEventListener('click', openKeyModal);
@@ -957,8 +1378,17 @@
   el.keyModal.addEventListener('click', (event) => {
     if (event.target === el.keyModal) closeKeyModal();
   });
+
+  el.readerScroll.addEventListener('scroll', updateProgress, { passive: true });
+  window.addEventListener('resize', updateProgress);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && hasLiveKey() && !state.editing) refresh(false);
+  });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !el.keyModal.classList.contains('hidden')) closeKeyModal();
+    if (event.key !== 'Escape') return;
+    if (!el.keyModal.classList.contains('hidden')) closeKeyModal();
+    if (!el.newProjectModal.classList.contains('hidden')) closeNewProjectModal();
+    if (!el.deleteModal.classList.contains('hidden')) closeDeleteModal();
   });
 
   function init() {
@@ -967,6 +1397,7 @@
     applyFontSize(Number(readStorage(STORAGE_KEYS.fontSize)) || 18);
     initChat();
     updateProgress();
+    syncEditControls();
     refresh(false).finally(() => {
       state.initialized = true;
       el.loadingState.classList.add('hidden');
@@ -976,6 +1407,7 @@
 
   init();
 })();
+
 </script>
 </body>
 </html>
