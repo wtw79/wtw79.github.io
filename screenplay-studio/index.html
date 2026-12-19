@@ -217,9 +217,21 @@
       uid = 'web-' + Date.now().toString(36);
     }
     window.__SCREENPLAY_END_USER_ID__ = uid;
+    var appCfg = window.SCREENPLAY_CONFIG || {};
+    var agentUrl = String(appCfg.agentUrl || 'https://udify.app/agent/9mMESbY7SLLR50IJ').trim();
+    var agentToken = '9mMESbY7SLLR50IJ';
+    var agentBaseUrl = 'https://udify.app';
+    try {
+      var parsedAgent = new URL(agentUrl);
+      agentBaseUrl = parsedAgent.origin;
+      var agentParts = parsedAgent.pathname.split('/').filter(Boolean);
+      if (agentParts.length) agentToken = agentParts[agentParts.length - 1];
+    } catch (e) {}
+    window.__SCREENPLAY_AGENT_URL__ = agentUrl;
     window.difyChatbotConfig = {
-      token: '9mMESbY7SLLR50IJ',
-      baseUrl: 'https://udify.app',
+      token: agentToken,
+      baseUrl: agentBaseUrl,
+      // 实际 iframe 使用 Dify 的 /chatbot/<token> 路由，确保 sys.user_id / sys.conversation_id 生效
       routeSegment: 'chatbot',
       inputs: {},
       systemVariables: {
