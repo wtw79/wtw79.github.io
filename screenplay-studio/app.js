@@ -344,6 +344,10 @@
       const saved = JSON.parse(raw);
       if (saved && typeof saved === 'object') {
         state.settings = Object.assign({}, DEFAULTS, saved.settings || {});
+        // config.js 中配置了非空默认值时，防止旧 localStorage 的空值覆盖默认配置
+        ['apiBase', 'datasetId', 'apiKey', 'submitWebhookUrl'].forEach((key) => {
+          if (!state.settings[key] && DEFAULTS[key]) state.settings[key] = DEFAULTS[key];
+        });
         state.drafts = saved.drafts && typeof saved.drafts === 'object' ? saved.drafts : {};
         state.localProjects = Array.isArray(saved.localProjects) ? saved.localProjects : [];
         state.activeKey = saved.activeKey || null;
