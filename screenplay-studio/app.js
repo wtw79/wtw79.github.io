@@ -381,21 +381,56 @@
         };
       });
   }
-  async function downloadDocFountain(meta) {
+  function mergeOverlap(base, next) {
+    const a = String(base || '');
+    const b = String(next || '');
+    if (!a) return b;
+    if (!b) return a;
+    const max = Math.min(a.length, b.length);
+    for (let len = max; len >= 12; len--) {
+      if (a.endsWith(b.slice(0, len))) return a + b.slice(len);
+    }
+    return a + '\n\n' + b;
+  }
+
+  async function fetchDocumentText(meta) {
     const base = kbBase();
     const datasetId = String(state.settings.datasetId || '').trim();
-    const url = base + '/datasets/' + encodeURIComponent(datasetId) + '/documents/' + encodeURIComponent(meta.id) + '/download';
-    const res = await fetch(url, { headers: kbHeaders(), cache: 'no-store' });
-    if (!res.ok) {
-      let detail = '';
-      try { detail = (await res.json()).message || ''; } catch (_) {}
-      throw httpError(res.status, detail);
+    let page = 1;
+    let hasMore = true;
+    let guard = 0;
+    const segments = [];
+    while (hasMore && guard < 20) {
+      const url = base + '/datasets/' + encodeURIComponent(datasetId) + '/documents/' + encodeURIComponent(meta.id)
+        + '/segments?page=' + page + '&limit=100';
+      const res = await fetch(url, { headers: kbHeaders(), cache: 'no-store' });
+      if (!res.ok) {
+        let detail = '';
+        try { detail = (await res.json()).message || ''; } catch (_) {}
+        throw httpError(res.status, detail);
+      }
+      const data = await res.json();
+      if (Array.isArray(data.data)) segments.push.apply(segments, data.data);
+      hasMore = Boolean(data.has_more);
+      page += 1;
+      guard += 1;
     }
-    const info = await res.json();
-    if (!info || !info.url) throw new Error('知识库未返回下载地址');
-    const fileRes = await fetch(info.url, { cache: 'no-store' });
-    if (!fileRes.ok) throw new Error('下载剧本内容失败 HTTP ' + fileRes.status);
-    const raw = await fileRes.text();
+    segments.sort((a, b) => Number(a.position || 0) - Number(b.position || 0));
+    let text = '';
+    segments.forEach((seg) => {
+      const content = String(seg.content || '');
+      if (content) text = mergeOverlap(text, content);
+    });
+    if (!text.trim()) {
+      const err = new Error('知识库文档暂无可用分段，可能正在索引，请稍后刷新');
+      err.code = 'INDEXING';
+      throw err;
+    }
+    return text;
+  }
+
+  async function downloadDocFountain(meta) {
+    const raw = await fetchDocumentText(meta);
     const parsed = parseFountain(raw, meta.name);
     const title = parsed.title || meta.name;
     return {
