@@ -163,6 +163,8 @@
 
   function parseFountain(raw, fallbackTitle) {
     let text = extractFencedContent(raw);
+    // Fountain boneyard（/* ... */）按标准忽略；元数据头不进入编辑区。
+    text = String(text || '').replace(/\/\*[\s\S]*?\*\//g, '');
     let lines = text.replace(/\r\n?/g, '\n').split('\n');
     let title = '';
     const titlePageKeys = /^(Title|Credit|Authors?|Source|Draft date|Date|Contact|Notes?)\s*[:：]/i;

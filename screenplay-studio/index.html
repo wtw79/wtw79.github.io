@@ -101,7 +101,7 @@
 <div id="fountainModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fountainTitle">
   <div class="modal-card wide-card">
     <h3 id="fountainTitle">Fountain 源码</h3>
-    <p>知识库与提交箱统一使用 Fountain 中文约定：<code>.内景 ...</code>、<code>@角色名</code>、对白紧跟其下、<code>[[批注：...]]</code>。修改源码并应用后，会转换回块编辑区；页面仍只保存在本地。</p>
+    <p>知识库与提交箱遵循 Fountain 契约：标题页使用 <code>Title:</code> 等英文键名；场景 <code>.内景 地点 - 时间</code>；角色 <code>@角色名</code>；括号提示使用半角 <code>(低声)</code>；转场 <code>&gt; 切至：</code>；批注 <code>[[批注：...]]</code>；系统元数据放在标题页后的 <code>/* ... */</code> 中。修改源码并应用后，会转换回块编辑区；页面仍只保存在本地。</p>
     <textarea id="fountainText" class="import-textarea fountain-preview" rows="18" spellcheck="false"></textarea>
     <div class="modal-actions">
       <button id="fountainCancel" class="btn ghost" type="button">取消</button>
@@ -151,10 +151,10 @@
       <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的 Dify 对话按钮，手动发送「处理我刚提交的稿子」。</p>
       <h4>自动刷新</h4>
       <p>Agent 通过 <code>kb_write</code> 更新知识库后，页面下一次轮询会自动载入新版本；若你本地仍有未提交修改，则不会被覆盖。</p>
-      <h4>Fountain 约定</h4>
-      <p>标题页 <code>Title: 标题</code>；场景 <code>.内景 地点 - 时间</code>；动作普通段落；人物 <code>@角色名</code>，对白紧随下一行；括号提示独立一行；批注 <code>[[批注：内容]]</code>。</p>
+      <h4>Fountain 契约</h4>
+      <p>标题页位于文件最前，键名保持英文（<code>Title:</code> 等），值可用中文；场景头必须使用前导点 <code>.内景 地点 - 时间</code>；中文角色必须使用 <code>@角色名</code>；括号提示使用 ASCII <code>(低声)</code>；转场使用 <code>&gt; 切至：</code>；批注 <code>[[批注：内容]]</code>；元数据 boneyard <code>/* ... */</code> 放在标题页之后。</p>
       <h4>工具分工</h4>
-      <p><code>kb_write</code>：读写知识库剧本；<code>script_page</code>：知识库侧项目/活动状态；<code>agent_inbox</code> Webhook：接收页面提交；Dify Agent：与你对话并控制知识库。</p>
+      <p><code>kb_write</code>：读写知识库当前剧本；<code>script_versions</code>：查询版本、diff、搜索、结构分析与恢复准备；<code>agent_inbox</code> Webhook：接收页面提交；Dify Agent：与你对话并控制知识库。页面状态文档（<code>__页面状态__</code>、<code>__页面活动__</code>）不再维护。</p>
     </div>
     <div class="modal-actions">
       <button id="helpClose" class="btn primary" type="button">知道了</button>
