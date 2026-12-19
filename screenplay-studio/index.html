@@ -61,7 +61,7 @@
     <section id="editor" class="editor" aria-label="剧本编辑区"></section>
 
     <div class="local-note">
-      本页是本地剧本工作区，不连接知识库、不发送任何 Key 或 PAT。Agent 通过 <code>kb_write</code> 把修改保存到 Dify 知识库后，本页不会自动回显；请从知识库下载或复制剧本，再点击「导入剧本」。
+      本页是本地剧本工作区，不连接知识库、不发送任何 Key 或 PAT。Agent 通过 <code>kb_write</code> 保存到知识库后，本页不会自动回显；你可以从知识库下载/复制剧本，或直接让 Agent 按本页格式输出剧本文本，复制后点击「导入剧本」粘贴。
       <a class="link-btn" href="https://cloud.dify.ai/datasets/4d690acb-7e2e-4c35-8f16-4a6b8b4bb256/documents" target="_blank" rel="noopener">打开 Dify 剧本库</a>
     </div>
   </main>
@@ -84,8 +84,8 @@
         <li>在右侧与 Agent 对话，Agent 用 <code>kb_write</code> 将改写保存到知识库；</li>
         <li>本页不会自动读取知识库，也不会自动回显 Agent 的修改；</li>
         <li>打开 Dify「剧本库」下载当前剧本文档，或复制剧本文本；</li>
-        <li>点击左侧「导入剧本」，把文档或文本导入本页继续编辑；</li>
-        <li>本页编辑只保存在当前浏览器，可随时导出 TXT / JSON 备份。</li>
+        <li>也可以直接对 Agent 说「按静态页格式输出剧本」，把它回复的全文复制后，点击左侧「导入剧本」粘贴；</li>
+        <li>点击左侧「导入剧本」，把文档或文本导入本页继续编辑；本页编辑只保存在当前浏览器，可随时导出 TXT / JSON 备份。</li>
       </ol>
     </div>
   </aside>
@@ -134,7 +134,9 @@
       <h4>1. 让 Agent 修改剧本</h4>
       <p>在右侧 Agent 对话中说明要改哪部剧本、哪一段。Agent 会把改写内容通过 <code>kb_write</code> 写入 Dify 知识库「剧本库」，聊天里只返回操作回执。</p>
       <h4>2. 把修改带回本页</h4>
-      <p>本页不会自动读取知识库。打开 <a class="link-btn" href="https://cloud.dify.ai/datasets/4d690acb-7e2e-4c35-8f16-4a6b8b4bb256/documents" target="_blank" rel="noopener">Dify 剧本库</a>，下载对应剧本文档或复制正文，然后点击左侧「导入剧本」，选择文件或粘贴文本。</p>
+      <p>本页不会自动读取知识库。有两种方式把 Agent 的结果带回本页：</p>
+      <p>① 打开 <a class="link-btn" href="https://cloud.dify.ai/datasets/4d690acb-7e2e-4c35-8f16-4a6b8b4bb256/documents" target="_blank" rel="noopener">Dify 剧本库</a>，下载对应剧本文档或复制正文；</p>
+      <p>② 直接对 Agent 说「按静态页格式输出剧本」或「按导入格式输出」，Agent 会只回复可直接导入的剧本文本（`# 标题`、场景标题、动作段落、`角色：台词`、`【批注】`）。把整段回复复制，点击左侧「导入剧本」粘贴到文本框即可；本页会自动识别代码块并忽略前后说明。</p>
       <h4>3. 把本页修改交给 Agent</h4>
       <p>在本页编辑后，可点击「复制文本」或「导出 TXT」，把最新剧本内容交给 Agent 或更新到知识库；也可以在对话中让 Agent 读取知识库当前版本再修改。</p>
       <h4>4. 本地备份</h4>

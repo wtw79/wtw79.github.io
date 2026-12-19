@@ -269,8 +269,19 @@
     return { id: newId('project'), title: title, blocks: blocks, updated_at: nowIso() };
   }
 
+  function extractFencedContent(raw) {
+    const source = String(raw || '').replace(/^\uFEFF/, '');
+    const matches = Array.from(source.matchAll(/```[^\n]*\n([\s\S]*?)```/g))
+      .map((m) => String(m[1] || '').trim())
+      .filter(Boolean);
+    if (!matches.length) return source.trim();
+    const withScene = matches.find((t) => /场景|第.+场|内景|外景|^#\s/m.test(t));
+    if (withScene) return withScene;
+    return matches.sort((a, b) => b.length - a.length)[0];
+  }
+
   function parseImportContent(raw, fallbackTitle) {
-    const text = String(raw || '').replace(/^\uFEFF/, '').trim();
+    const text = extractFencedContent(raw);
     if (!text) return [];
     if (text[0] === '{' || text[0] === '[') {
       try {
@@ -849,6 +860,7 @@
       }
     });
   }
+
 
   async function init() {
     bindEvents();
