@@ -14,7 +14,6 @@
     apiBase: 'https://api.dify.ai/v1',
     datasetId: '4d690acb-7e2e-4c35-8f16-4a6b8b4bb256',
     apiKey: 'dataset-VZ94mX8X4tJ4EmWDJE2pUpup',
-    submitWebhookUrl: '',
     endUserId: '',
     agentConversationId: ''
   }, window.SCREENPLAY_CONFIG || {});
@@ -61,7 +60,6 @@
     settingApiBase: $('settingApiBase'),
     settingDatasetId: $('settingDatasetId'),
     settingApiKey: $('settingApiKey'),
-    settingWebhook: $('settingWebhook'),
     settingsCancel: $('settingsCancel'),
     settingsReset: $('settingsReset'),
     settingsResetNote: $('settingsResetNote'),
@@ -351,7 +349,7 @@
       if (saved && typeof saved === 'object') {
         state.settings = Object.assign({}, DEFAULTS, saved.settings || {});
         // config.js 中配置了非空默认值时，防止旧 localStorage 的空值覆盖默认配置
-        ['apiBase', 'datasetId', 'apiKey', 'submitWebhookUrl'].forEach((key) => {
+        ['apiBase', 'datasetId', 'apiKey'].forEach((key) => {
           if (!state.settings[key] && DEFAULTS[key]) state.settings[key] = DEFAULTS[key];
         });
         state.drafts = saved.drafts && typeof saved.drafts === 'object' ? saved.drafts : {};
@@ -1176,40 +1174,35 @@
 
   async function confirmSubmit() {
     if (!state.activeKey) return;
-    const webhook = String(state.settings.submitWebhookUrl || '').trim();
-    if (!webhook) {
-      showToast('请先在「连接设置」中填写提交给 Agent 的 Webhook 地址（agent_inbox）');
-      closeSubmitModal();
-      openSettingsModal();
-      return;
-    }
     const target = currentSubmitTarget();
     const fountain = blocksToFountain(state.activeTitle, state.activeBlocks);
     const instruction = el.submitInstruction.value.trim();
-    const submissionId = newId('sub');
-    const payload = {
-      submission_id: submissionId,
-      submitted_at: nowIso(),
-      doc_id: target.doc_id || '',
-      doc_title: target.doc_title || '',
-      title: state.activeTitle,
-      instruction: instruction,
-      fountain: fountain,
-      source: 'screenplay-studio'
-    };
+    const targetDocTitle = target && target.doc_title ? String(target.doc_title).trim() : '';
+    const fallbackTitle = normalizeTitle(state.activeTitle || '未命名剧本');
+    const displayTarget = targetDocTitle
+      ? (targetDocTitle.includes('《') ? targetDocTitle : '《' + targetDocTitle + '》')
+      : '《' + fallbackTitle + '》';
+    const userInstruction = instruction || '请先通读当前稿，按你的专业判断处理，并告诉我需要确认的地方。';
+    const kbDocId = isKbActive() ? keyDocId(state.activeKey) : '';
+    const hasLocalChanges = state.localDirty || !isKbActive() || (isKbActive() && !state.remote[kbDocId]);
+    const queryLines = [
+      '我刚在静态剧本页提交了一版' + displayTarget + '的稿子，请按我写的说明处理；有需要确认的地方直接问我。',
+      '',
+      '我的说明：' + userInstruction
+    ];
+    if (hasLocalChanges) {
+      queryLines.push('', '当前提交稿：', fountain.trim());
+    } else {
+      queryLines.push('', '当前提交稿与知识库里的最新版本一致，请直接读取知识库中的当前稿处理。');
+    }
+    const naturalQuery = queryLines.join('\n');
     el.submitConfirm.disabled = true;
     try {
-      await fetch(webhook, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify(payload)
-      });
       if (isKbActive()) {
         const key = state.activeKey;
         let draft = state.drafts[key];
         if (!draft) {
-          draft = { key: key, docId: keyDocId(key), baseSignature: (state.remote[keyDocId(key)] || {}).signature || '' };
+          draft = { key: key, docId: kbDocId, baseSignature: (state.remote[kbDocId] || {}).signature || '' };
           state.drafts[key] = draft;
         }
         draft.title = state.activeTitle;
@@ -1237,17 +1230,10 @@
       closeSubmitModal();
       state.agentError = '';
       updateBadges();
-      showToast('已提交，正在通知 Agent 启动对话…');
+      showToast('正在把提交内容发送给 Agent…');
       setAgentWindowStatus('正在启动对话…');
-      const targetDocTitle = target && target.doc_title ? String(target.doc_title).trim() : '';
-      const fallbackTitle = normalizeTitle(state.activeTitle || '未命名剧本');
-      const displayTarget = targetDocTitle
-        ? (targetDocTitle.includes('《') ? targetDocTitle : '《' + targetDocTitle + '》')
-        : '《' + fallbackTitle + '》';
-      const naturalQuery = '我刚在静态剧本页提交了一版' + displayTarget + '的稿子，请按我写的说明处理；有需要确认的地方直接问我。';
-      console.info('[screenplay] 提交箱已写入，开始自动启动 Agent 对话', submissionId);
       sendAgentMessage(naturalQuery, { newConversation: true }).then((ok) => {
-        if (ok) showToast('Agent 对话已启动。');
+        if (ok) showToast('Agent 已收到提交并回复。');
       }).catch(() => {});
     } catch (err) {
       showToast('提交失败：' + (err && err.message ? err.message : String(err)));
@@ -1867,8 +1853,7 @@
     return {
       apiBase: String(DEFAULTS.apiBase || 'https://api.dify.ai/v1').trim(),
       datasetId: String(DEFAULTS.datasetId || '').trim(),
-      apiKey: String(DEFAULTS.apiKey || '').trim(),
-      submitWebhookUrl: String(DEFAULTS.submitWebhookUrl || '').trim()
+      apiKey: String(DEFAULTS.apiKey || '').trim()
     };
   }
 
@@ -1905,7 +1890,6 @@
     el.settingApiBase.value = defs.apiBase;
     el.settingDatasetId.value = defs.datasetId;
     el.settingApiKey.value = defs.apiKey;
-    el.settingWebhook.value = defs.submitWebhookUrl;
     disarmSettingsReset();
     showToast('已填入默认连接配置，点击「保存并刷新」生效');
   }
@@ -1915,7 +1899,6 @@
     el.settingApiBase.value = state.settings.apiBase || '';
     el.settingDatasetId.value = state.settings.datasetId || '';
     el.settingApiKey.value = state.settings.apiKey || '';
-    el.settingWebhook.value = state.settings.submitWebhookUrl || '';
     el.settingsModal.classList.remove('hidden');
     setTimeout(() => el.settingApiBase.focus(), 40);
   }
@@ -1928,16 +1911,13 @@
     const apiBase = el.settingApiBase.value.trim().replace(/\/+$/, '');
     const datasetId = el.settingDatasetId.value.trim();
     const apiKey = el.settingApiKey.value.trim();
-    const webhook = el.settingWebhook.value.trim();
     if (!apiBase || !/^https?:\/\//i.test(apiBase)) { showToast('Dify API Base 必须以 http(s):// 开头'); return; }
     if (!datasetId) { showToast('请填写 Dataset ID'); return; }
     if (!apiKey) { showToast('请填写 Knowledge API Key'); return; }
-    if (webhook && !/^https?:\/\//i.test(webhook)) { showToast('Webhook 地址必须以 http(s):// 开头'); return; }
     const changedKb = apiBase !== state.settings.apiBase || datasetId !== state.settings.datasetId || apiKey !== state.settings.apiKey;
     state.settings.apiBase = apiBase;
     state.settings.datasetId = datasetId;
     state.settings.apiKey = apiKey;
-    state.settings.submitWebhookUrl = webhook;
     if (!state.settings.endUserId) state.settings.endUserId = window.__SCREENPLAY_END_USER_ID__ || newId('web');
     if (changedKb) {
       state.docs = [];
@@ -1973,7 +1953,7 @@
     el.settingsCancel.addEventListener('click', closeSettingsModal);
     el.settingsSave.addEventListener('click', saveSettingsModal);
     if (el.settingsReset) el.settingsReset.addEventListener('click', handleSettingsReset);
-    [el.settingApiBase, el.settingDatasetId, el.settingApiKey, el.settingWebhook].forEach((input) => {
+    [el.settingApiBase, el.settingDatasetId, el.settingApiKey].forEach((input) => {
       if (input) input.addEventListener('input', () => { if (state.settingsResetArmed) disarmSettingsReset(); });
     });
     el.settingsModal.addEventListener('click', (event) => { if (event.target === el.settingsModal) closeSettingsModal(); });

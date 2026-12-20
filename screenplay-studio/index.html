@@ -132,15 +132,15 @@
 <div id="submitModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
   <div class="modal-card wide-card">
     <h3 id="submitTitle">提交给 Agent</h3>
-    <p>提交只把当前 Fountain 稿和指令写入知识库的 <code>__提交给Agent__</code> 提交箱，<b>不会直接修改目标剧本</b>。随后在 Dify 对话中继续，由 Agent 决定如何处理并控制知识库。</p>
+    <p>提交会直接以自然用户口吻在右下角「剧本智能体」对话中发送当前稿与说明，<b>不会写入知识库提交箱，也不会直接修改目标剧本</b>。如果当前有本地修改，会把本地 Fountain 稿一并带给 Agent；由 Agent 读取/修改知识库。</p>
     <div id="submitTarget" class="submit-target"></div>
     <label class="field-label" for="submitInstruction">给 Agent 的指令 / 说明</label>
     <textarea id="submitInstruction" class="import-textarea" rows="4" placeholder="例如：把场景 1 老秦的第一句对白改得更克制，保留潜台词；先给我方案，确认后再写回知识库。"></textarea>
-    <label class="field-label" for="submitPreview">随提交附带的 Fountain 稿（自动序列化当前本地内容）</label>
+    <label class="field-label" for="submitPreview">当前 Fountain 稿（有本地修改时随消息带给 Agent）</label>
     <textarea id="submitPreview" class="import-textarea fountain-preview" rows="10" readonly></textarea>
     <div class="modal-actions">
       <button id="submitCancel" class="btn ghost" type="button">取消</button>
-      <button id="submitConfirm" class="btn primary" type="button">写入提交箱</button>
+      <button id="submitConfirm" class="btn primary" type="button">发送给 Agent</button>
     </div>
   </div>
 </div>
@@ -148,7 +148,7 @@
 <div id="fountainModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fountainTitle">
   <div class="modal-card wide-card">
     <h3 id="fountainTitle">Fountain 源码</h3>
-    <p>知识库与提交箱遵循 Fountain 契约：标题页使用 <code>Title:</code> 等英文键名；场景 <code>.内景 地点 - 时间</code>；角色 <code>@角色名</code>；括号提示使用半角 <code>(低声)</code>；转场 <code>&gt; 切至：</code>；批注 <code>[[批注：...]]</code>；系统元数据放在标题页后的 <code>/* ... */</code> 中。修改源码并应用后，会转换回块编辑区；页面仍只保存在本地。</p>
+    <p>知识库与 Agent 工作流遵循 Fountain 契约：标题页使用 <code>Title:</code> 等英文键名；场景 <code>.内景 地点 - 时间</code>；角色 <code>@角色名</code>；括号提示使用半角 <code>(低声)</code>；转场 <code>&gt; 切至：</code>；批注 <code>[[批注：...]]</code>；系统元数据放在标题页后的 <code>/* ... */</code> 中。修改源码并应用后，会转换回块编辑区；页面仍只保存在本地。</p>
     <textarea id="fountainText" class="import-textarea fountain-preview" rows="18" spellcheck="false"></textarea>
     <div class="modal-actions">
       <button id="fountainCancel" class="btn ghost" type="button">取消</button>
@@ -160,7 +160,7 @@
 <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-card wide-card">
     <h3 id="settingsTitle">连接设置</h3>
-    <p>页面手动刷新 Dify 知识库需要 Knowledge API Key；演示阶段会出现在静态页中，演示后请到 Dify 轮换 Key。页面不会自动轮询知识库，只有点击「刷新知识库」才读取。提交给 Agent 使用 Webhook 地址，无需 GitHub PAT。</p>
+    <p>页面手动刷新 Dify 知识库需要 Knowledge API Key；演示阶段会出现在静态页中，演示后请到 Dify 轮换 Key。页面不会自动轮询知识库，只有点击「刷新知识库」才读取。提交给 Agent 直接通过右下角对话发送，不再使用 Webhook 或提交箱，无需 GitHub PAT。</p>
     <div class="settings-grid">
       <div>
         <label class="field-label" for="settingApiBase">Dify API Base</label>
@@ -174,13 +174,9 @@
         <label class="field-label" for="settingApiKey">Knowledge API Key（手动刷新用）</label>
         <input id="settingApiKey" type="text" autocomplete="off">
       </div>
-      <div class="settings-full">
-        <label class="field-label" for="settingWebhook">提交给 Agent 的 Webhook 地址（agent_inbox）</label>
-        <input id="settingWebhook" type="url" placeholder="https://.../triggers/webhook/..." autocomplete="off">
-      </div>
     </div>
     <div id="settingsResetNote" class="modal-note settings-reset-note hidden">
-      将恢复为 config.js 中的默认连接配置；不会影响本地草稿、当前剧本和对话。再点一次「确认恢复」。
+      将恢复为 config.js 中的默认连接配置（API Base / Dataset ID / Knowledge API Key）；不会影响本地草稿、当前剧本和对话。再点一次「确认恢复」。
     </div>
     <div class="modal-actions">
       <button id="settingsReset" class="btn ghost push-left" type="button">恢复默认</button>
@@ -199,13 +195,13 @@
       <h4>本地修改</h4>
       <p>页面上的编辑只保存在当前浏览器，不会自动写回知识库。可使用「放弃本地修改」恢复知识库最新版本，或点击「导出 .fountain」备份。</p>
       <h4>提交给 Agent</h4>
-      <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的「剧本智能体」按钮，手动发送「处理我刚提交的稿子」。小窗为 Win 风格窗口：拖动标题栏移动；拖四边/四角调整整个窗口大小；右上角最小化 —、最大化/还原 □/❐、关闭 ×；双击标题栏最大化/还原；最大化铺满整个浏览器窗口；最小化/关闭后点右下角「剧本智能体」重新打开，不会切换当前对话；不提供新对话按钮避免误切。对话区通过 Dify WebApp API 原生渲染，不再嵌入 udify.app iframe，避免出现「udify.app 拒绝连接」。</p>
+      <p>点击「提交给 Agent」会直接以自然用户口吻在右下角「剧本智能体」对话里发送提交说明；若本地有修改，会把当前 Fountain 稿一并带上；不再写入提交箱文档，也不使用 Webhook。小窗为 Win 风格窗口：拖动标题栏移动；拖四边/四角调整整个窗口大小；右上角最小化 —、最大化/还原 □/❐、关闭 ×；双击标题栏最大化/还原；最大化铺满整个浏览器窗口；最小化/关闭后点右下角「剧本智能体」重新打开，不会切换当前对话；不提供新对话按钮避免误切。对话区通过 Dify WebApp API 原生渲染，不再嵌入 udify.app iframe。</p>
       <h4>刷新与本地修改</h4>
       <p>Agent 通过 <code>kb_write</code> 更新知识库后，本页不会自动刷新；请点击右上角「刷新知识库」手动载入最新版本。若你本地仍有未提交修改，则不会被覆盖；需要保留本地修改时请先提交或导出。</p>
       <h4>Fountain 契约</h4>
       <p>标题页位于文件最前，键名保持英文（<code>Title:</code> 等），值可用中文；场景头必须使用前导点 <code>.内景 地点 - 时间</code>；中文角色必须使用 <code>@角色名</code>；括号提示使用 ASCII <code>(低声)</code>；转场使用 <code>&gt; 切至：</code>；批注 <code>[[批注：内容]]</code>；元数据 boneyard <code>/* ... */</code> 放在标题页之后。</p>
       <h4>工具分工</h4>
-      <p><code>kb_write</code>：读写知识库当前剧本；<code>script_versions</code>：查询版本、diff、搜索、结构分析与恢复准备；<code>agent_inbox</code> Webhook：接收页面提交；Dify Agent：与你对话并控制知识库。页面状态文档（<code>__页面状态__</code>、<code>__页面活动__</code>）不再维护。</p>
+      <p><code>kb_write</code>：读写知识库当前剧本；<code>script_versions</code>：查询版本、diff、搜索、结构分析与恢复准备；Dify Agent：与你对话并控制知识库。不再使用提交箱文档、页面状态文档或 Webhook。</p>
     </div>
     <div class="modal-actions">
       <button id="helpClose" class="btn primary" type="button">知道了</button>
