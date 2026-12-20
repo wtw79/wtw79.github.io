@@ -199,7 +199,7 @@
       <h4>本地修改</h4>
       <p>页面上的编辑只保存在当前浏览器，不会自动写回知识库。可使用「放弃本地修改」恢复知识库最新版本，或点击「导出 .fountain」备份。</p>
       <h4>提交给 Agent</h4>
-      <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的「剧本智能体」按钮，手动发送「处理我刚提交的稿子」。小窗为 Win 风格窗口：拖动标题栏移动；拖四边/四角调整整个窗口大小；右上角最小化 —、最大化/还原 □/❐、关闭 ×；双击标题栏最大化/还原；最大化铺满整个浏览器窗口；最小化/关闭后点右下角「剧本智能体」重新打开，不会切换当前对话；不提供新对话按钮避免误切。</p>
+      <p>点击「提交给 Agent」会把当前 Fountain 稿与指令写入知识库文档 <code>__提交给Agent__</code>，并尝试自动启动 Dify Agent 对话。若自动启动失败，可点击页面右下角的「剧本智能体」按钮，手动发送「处理我刚提交的稿子」。小窗为 Win 风格窗口：拖动标题栏移动；拖四边/四角调整整个窗口大小；右上角最小化 —、最大化/还原 □/❐、关闭 ×；双击标题栏最大化/还原；最大化铺满整个浏览器窗口；最小化/关闭后点右下角「剧本智能体」重新打开，不会切换当前对话；不提供新对话按钮避免误切。对话区通过 Dify WebApp API 原生渲染，不再嵌入 udify.app iframe，避免出现「udify.app 拒绝连接」。</p>
       <h4>刷新与本地修改</h4>
       <p>Agent 通过 <code>kb_write</code> 更新知识库后，本页不会自动刷新；请点击右上角「刷新知识库」手动载入最新版本。若你本地仍有未提交修改，则不会被覆盖；需要保留本地修改时请先提交或导出。</p>
       <h4>Fountain 契约</h4>
@@ -243,7 +243,7 @@
     window.difyChatbotConfig = {
       token: agentToken,
       baseUrl: agentBaseUrl,
-      // 实际 iframe 使用 Dify 的 /chatbot/<token> 路由，确保 sys.user_id / sys.conversation_id 生效
+      // 当前对话窗口通过 Dify WebApp API 原生渲染（不再嵌入 iframe）；token 用于 X-App-Code
       routeSegment: 'chatbot',
       inputs: {},
       systemVariables: {
