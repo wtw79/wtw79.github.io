@@ -122,6 +122,12 @@
     return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
   function nowIso() { return new Date().toISOString(); }
+  function cleanTitleValue(value) {
+    let s = String(value || '').trim();
+    const wrapped = s.match(/^《([\s\S]+)》$/);
+    if (wrapped) s = wrapped[1].trim();
+    return s;
+  }
   function normalizeTitle(value) { return String(value || '').trim() || '未命名剧本'; }
   function safeFileName(name) { return normalizeTitle(name).replace(/[\\/:*?"<>|]/g, '_').slice(0, 80); }
   function timeLabel(date) {
@@ -194,10 +200,10 @@
       const s = lines[i].trim();
       if (!seenBody) {
         const tm = s.match(/^Title\s*[:：]\s*(.+)$/i);
-        if (tm) { title = tm[1].trim().replace(/^《|》$/g, ''); continue; }
+        if (tm) { title = cleanTitleValue(tm[1]); continue; }
         if (titlePageKeys.test(s)) continue;
         if (/^#\s+/.test(s) && !/^#{2,}/.test(s) && !title) {
-          title = s.replace(/^#\s+/, '').trim().replace(/^《|》$/g, '');
+          title = cleanTitleValue(s.replace(/^#\s+/, ''));
           continue;
         }
         if (s === '') { kept.push(''); continue; }
@@ -299,7 +305,7 @@
     }
     flushDialogue();
     flushAction();
-    if (!title) title = normalizeTitle(fallbackTitle || '未命名剧本');
+    if (!title) title = cleanTitleValue(fallbackTitle) || '未命名剧本';
     if (!blocks.length && text.trim()) add('action', text.trim());
     return { title: title, blocks: blocks };
   }
