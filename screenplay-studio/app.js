@@ -947,7 +947,7 @@
       empty.className = 'diff-empty';
       empty.style.padding = '48px 0';
       empty.style.textAlign = 'center';
-      empty.textContent = state.kbState === 'polling' || state.kbState === 'idle' ? '正在读取知识库剧本…' : '还没有选中剧本。请等待知识库读取，或点击左侧「新建本地草稿」。';
+      empty.textContent = state.kbState === 'polling' ? '正在读取知识库剧本…' : '尚未加载知识库。请点击右上角「刷新知识库」，或点击左侧「新建本地草稿」。';
       paper.appendChild(empty);
       el.editor.appendChild(paper);
       return;
@@ -957,7 +957,7 @@
       empty.className = 'diff-empty';
       empty.style.padding = '48px 0';
       empty.style.textAlign = 'center';
-      empty.textContent = isKbActive() ? '正在从知识库载入剧本，或该文档暂无内容…' : '当前草稿暂无内容，点击上方「插入块」开始写作。';
+      empty.textContent = isKbActive() ? (state.kbState === 'polling' ? '正在从知识库载入剧本…' : '该文档暂无内容，或请点击右上角「刷新知识库」重新加载。') : '当前草稿暂无内容，点击上方「插入块」开始写作。';
       paper.appendChild(empty);
       el.editor.appendChild(paper);
       updateWordCount();
