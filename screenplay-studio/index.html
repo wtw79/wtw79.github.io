@@ -132,11 +132,11 @@
 <div id="submitModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
   <div class="modal-card wide-card">
     <h3 id="submitTitle">提交给 Agent</h3>
-    <p>提交会直接以自然用户口吻在右下角「剧本智能体」对话中发送当前稿与说明，<b>不会写入知识库提交箱，也不会直接修改目标剧本</b>。如果当前有本地修改，会把本地 Fountain 稿一并带给 Agent；由 Agent 读取/修改知识库。</p>
+    <p>提交会直接以自然用户口吻在右下角「剧本智能体」对话中发送说明，<b>不会写入知识库提交箱，也不会直接修改目标剧本</b>。若当前是在知识库剧本上做的本地修改，页面会生成与知识库基准稿的修改对比（unified diff）并只发送改动部分；本地新建草稿则附当前稿。由 Agent 核对并修改知识库。</p>
     <div id="submitTarget" class="submit-target"></div>
     <label class="field-label" for="submitInstruction">给 Agent 的指令 / 说明</label>
     <textarea id="submitInstruction" class="import-textarea" rows="4" placeholder="例如：把场景 1 老秦的第一句对白改得更克制，保留潜台词；先给我方案，确认后再写回知识库。"></textarea>
-    <label class="field-label" for="submitPreview">当前 Fountain 稿（有本地修改时随消息带给 Agent）</label>
+    <label class="field-label" for="submitPreview">当前 Fountain 稿（预览用；知识库剧本提交时只发送修改对比）</label>
     <textarea id="submitPreview" class="import-textarea fountain-preview" rows="10" readonly></textarea>
     <div class="modal-actions">
       <button id="submitCancel" class="btn ghost" type="button">取消</button>
@@ -195,7 +195,7 @@
       <h4>本地修改</h4>
       <p>页面上的编辑只保存在当前浏览器，不会自动写回知识库。可使用「放弃本地修改」恢复知识库最新版本，或点击「导出 .fountain」备份。</p>
       <h4>提交给 Agent</h4>
-      <p>点击「提交给 Agent」会直接以自然用户口吻在右下角「剧本智能体」对话里发送提交说明；若本地有修改，会把当前 Fountain 稿一并带上；不再写入提交箱文档，也不使用 Webhook。小窗为 Win 风格窗口：拖动标题栏移动；拖四边/四角调整整个窗口大小；右上角最小化 —、最大化/还原 □/❐、关闭 ×；双击标题栏最大化/还原；最大化铺满整个浏览器窗口；最小化/关闭后点右下角「剧本智能体」重新打开，不会切换当前对话；不提供新对话按钮避免误切。对话区通过 Dify WebApp API 原生渲染，不再嵌入 udify.app iframe。</p>
+      <p>点击「提交给 Agent」会直接以自然用户口吻在右下角「剧本智能体」对话里发送说明；若在知识库剧本上做了本地修改，页面会生成与知识库基准稿的修改对比（unified diff）并随消息发送，只提交改动部分；本地新建草稿才附完整稿；不再写入提交箱文档，也不使用 Webhook。小窗为 Win 风格窗口：拖动标题栏移动；拖四边/四角调整整个窗口大小；右上角最小化 —、最大化/还原 □/❐、关闭 ×；双击标题栏最大化/还原；最大化铺满整个浏览器窗口；最小化/关闭后点右下角「剧本智能体」重新打开，不会切换当前对话；不提供新对话按钮避免误切。对话区通过 Dify WebApp API 原生渲染，不再嵌入 udify.app iframe。</p>
       <h4>Agent 回复格式</h4>
       <p>Agent 回复支持 Markdown 渲染：标题、加粗、斜体、列表、引用、表格、行内代码、代码块与链接；原始 HTML 会被转义，危险链接不会生成可点击链接。你自己的消息保持纯文本显示。</p>
       <h4>刷新与本地修改</h4>

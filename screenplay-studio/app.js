@@ -421,6 +421,63 @@
     return a + '\n\n' + b;
   }
 
+  function buildUnifiedDiff(baseText, nextText) {
+    const a = String(baseText || '').replace(/\r\n?/g, '\n').split('\n');
+    const b = String(nextText || '').replace(/\r\n?/g, '\n').split('\n');
+    const n = a.length;
+    const m = b.length;
+    const dp = [];
+    for (let i = 0; i <= n; i++) dp.push(new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const ops = [];
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { ops.push({ t: ' ', s: a[i] }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: '-', s: a[i] }); i++; }
+      else { ops.push({ t: '+', s: b[j] }); j++; }
+    }
+    while (i < n) ops.push({ t: '-', s: a[i++] });
+    while (j < m) ops.push({ t: '+', s: b[j++] });
+    const changed = [];
+    for (let k = 0; k < ops.length; k++) if (ops[k].t !== ' ') changed.push(k);
+    if (!changed.length) return '';
+    const ctx = 3;
+    const hunks = [];
+    let start = Math.max(0, changed[0] - ctx);
+    let end = Math.min(ops.length - 1, changed[0] + ctx);
+    for (let ci = 1; ci < changed.length; ci++) {
+      const c = changed[ci];
+      if (c - ctx <= end + 1) end = Math.min(ops.length - 1, c + ctx);
+      else { hunks.push([start, end]); start = Math.max(0, c - ctx); end = Math.min(ops.length - 1, c + ctx); }
+    }
+    hunks.push([start, end]);
+    const out = ['--- 知识库基准稿', '+++ 本地修改稿'];
+    for (const h of hunks) {
+      const hs = h[0];
+      const he = h[1];
+      let oldStart = 1;
+      let newStart = 1;
+      for (let k = 0; k < hs; k++) {
+        if (ops[k].t !== '+') oldStart++;
+        if (ops[k].t !== '-') newStart++;
+      }
+      let oldCount = 0;
+      let newCount = 0;
+      for (let k = hs; k <= he; k++) {
+        if (ops[k].t !== '+') oldCount++;
+        if (ops[k].t !== '-') newCount++;
+      }
+      out.push('@@ -' + oldStart + ',' + oldCount + ' +' + newStart + ',' + newCount + ' @@');
+      for (let k = hs; k <= he; k++) out.push(ops[k].t + ops[k].s);
+    }
+    return out.join('\n');
+  }
+
   async function fetchDocumentText(meta) {
     const base = kbBase();
     const datasetId = String(state.settings.datasetId || '').trim();
@@ -830,6 +887,7 @@
           dirty: false,
           submitted: false,
           baseSignature: cache ? cache.signature : '',
+          baseFountain: cache ? blocksToFountain(cache.title, cache.blocks) : '',
           updated_at: nowIso()
         };
         state.drafts[key] = draft;
@@ -840,6 +898,7 @@
       draft.submitted = false;
       draft.updated_at = nowIso();
       if (!draft.baseSignature && cache) draft.baseSignature = cache.signature;
+      if (!draft.baseFountain && cache) draft.baseFountain = blocksToFountain(cache.title, cache.blocks);
       state.localDirty = true;
       state.localSubmitted = false;
       state.remoteUpdateAvailable = Boolean(cache && draft.baseSignature && cache.signature !== draft.baseSignature);
@@ -1190,16 +1249,23 @@
       : '《' + fallbackTitle + '》';
     const userInstruction = instruction || '请先通读当前稿，按你的专业判断处理，并告诉我需要确认的地方。';
     const kbDocId = isKbActive() ? keyDocId(state.activeKey) : '';
-    const hasLocalChanges = state.localDirty || !isKbActive() || (isKbActive() && !state.remote[kbDocId]);
+    const kbDraft = isKbActive() ? state.drafts[state.activeKey] : null;
+    const kbCache = isKbActive() ? state.remote[kbDocId] : null;
+    const baseFountain = isKbActive()
+      ? ((kbDraft && kbDraft.baseFountain) || (kbCache ? blocksToFountain(kbCache.title, kbCache.blocks) : ''))
+      : '';
+    const diffText = isKbActive() && baseFountain ? buildUnifiedDiff(baseFountain, fountain) : '';
     const queryLines = [
-      '我刚在静态剧本页提交了一版' + displayTarget + '的稿子，请按我写的说明处理；有需要确认的地方直接问我。',
+      (diffText ? '我刚在静态剧本页修改了一版' : '我刚在静态剧本页提交了一版') + displayTarget + '的稿子，请按我写的说明处理；有需要确认的地方直接问我。',
       '',
       '我的说明：' + userInstruction
     ];
-    if (hasLocalChanges) {
-      queryLines.push('', '当前提交稿：', fountain.trim());
+    if (diffText) {
+      queryLines.push('', '本次修改对比（--- 知识库基准稿，+++ 本地修改稿）：', '```diff', diffText, '```', '', '请先读取知识库当前稿核对基准；若基准一致，请按上述修改处理；若基准不一致，请先告诉我再决定如何合并。');
+    } else if (!isKbActive()) {
+      queryLines.push('', '当前提交稿（本地新建草稿）：', fountain.trim());
     } else {
-      queryLines.push('', '当前提交稿与知识库里的最新版本一致，请直接读取知识库中的当前稿处理。');
+      queryLines.push('', '当前稿与知识库里的最新版本一致，请直接读取知识库中的当前稿处理。');
     }
     const naturalQuery = queryLines.join('\n');
     el.submitConfirm.disabled = true;
@@ -1208,7 +1274,12 @@
         const key = state.activeKey;
         let draft = state.drafts[key];
         if (!draft) {
-          draft = { key: key, docId: kbDocId, baseSignature: (state.remote[kbDocId] || {}).signature || '' };
+          draft = {
+            key: key,
+            docId: kbDocId,
+            baseSignature: (state.remote[kbDocId] || {}).signature || '',
+            baseFountain: kbCache ? blocksToFountain(kbCache.title, kbCache.blocks) : ''
+          };
           state.drafts[key] = draft;
         }
         draft.title = state.activeTitle;
