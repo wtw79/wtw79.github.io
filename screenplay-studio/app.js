@@ -1398,11 +1398,124 @@
     wrap.className = 'agent-msg ' + role;
     const bubble = document.createElement('div');
     bubble.className = 'agent-msg-bubble';
-    bubble.textContent = text || '';
+    if (role === 'assistant') bubble.innerHTML = renderMarkdown(text || '');
+    else bubble.textContent = text || '';
     wrap.appendChild(bubble);
     el.agentMessages.appendChild(wrap);
     agentScrollToBottom();
     return { wrap: wrap, bubble: bubble };
+  }
+
+  function escMarkdownHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+  function mdSafeUrl(value) {
+    const raw = String(value || '').trim().replace(/&amp;/g, '&');
+    return /^(https?:\/\/|mailto:)/i.test(raw) ? raw : '#';
+  }
+  function mdInline(value) {
+    const Q = String.fromCharCode(39);
+    const stash = [];
+    const hold = (html) => { stash.push(html); return '@@M' + (stash.length - 1) + '@@'; };
+    let s = escMarkdownHtml(value);
+    s = s.replace(/`([^`\n]+)`/g, (m, code) => hold('<code>' + code + '</code>'));
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => {
+      const safe = mdSafeUrl(url);
+      return safe === '#' ? alt : hold('<img src=' + Q + escMarkdownHtml(safe) + Q + ' alt=' + Q + escMarkdownHtml(alt) + Q + ' loading=' + Q + 'lazy' + Q + '>');
+    });
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+      const safe = mdSafeUrl(url);
+      return safe === '#' ? label : hold('<a href=' + Q + escMarkdownHtml(safe) + Q + ' target=' + Q + '_blank' + Q + ' rel=' + Q + 'noopener noreferrer' + Q + '>' + label + '</a>');
+    });
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, (m, t) => '<strong>' + t + '</strong>');
+    s = s.replace(/__([^_\n]+)__/g, (m, t) => '<strong>' + t + '</strong>');
+    s = s.replace(/~~([^~\n]+)~~/g, (m, t) => '<del>' + t + '</del>');
+    s = s.replace(/\*([^*\n]+)\*/g, (m, t) => '<em>' + t + '</em>');
+    s = s.replace(/(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, (m, pre, t) => pre + '<em>' + t + '</em>');
+    s = s.replace(/@@M(\d+)@@/g, (m, idx) => stash[Number(idx)] || '');
+    return s;
+  }
+
+  function renderMarkdown(raw) {
+    const Q = String.fromCharCode(39);
+    const text = String(raw == null ? '' : raw).replace(/\r\n?/g, '\n');
+    const lines = text.split('\n');
+    const out = [];
+    let i = 0;
+    const splitRow = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    while (i < lines.length) {
+      const line = lines[i];
+      const fence = line.match(/^\s*(```|~~~)\s*([\w+-]*)\s*$/);
+      if (fence) {
+        const marker = fence[1];
+        const lang = fence[2] || '';
+        const code = [];
+        i++;
+        while (i < lines.length && lines[i].trim().indexOf(marker) !== 0) { code.push(lines[i]); i++; }
+        if (i < lines.length) i++;
+        out.push('<pre><code' + (lang ? ' class=' + Q + 'language-' + escMarkdownHtml(lang) + Q : '') + '>' + escMarkdownHtml(code.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (!line.trim()) { i++; continue; }
+      const heading = line.match(/^(#{1,6})\s+(.*)$/);
+      if (heading) {
+        const level = heading[1].length;
+        out.push('<h' + level + '>' + mdInline(heading[2]) + '</h' + level + '>');
+        i++;
+        continue;
+      }
+      if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+      if (line.indexOf('|') >= 0 && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+        const header = splitRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].indexOf('|') >= 0 && lines[i].trim()) { rows.push(splitRow(lines[i])); i++; }
+        let table = '<table><thead><tr>' + header.map((cell) => '<th>' + mdInline(cell) + '</th>').join('') + '</tr></thead><tbody>';
+        rows.forEach((row) => {
+          table += '<tr>' + header.map((_, idx) => '<td>' + mdInline(row[idx] || '') + '</td>').join('') + '</tr>';
+        });
+        table += '</tbody></table>';
+        out.push(table);
+        continue;
+      }
+      if (/^\s*>\s?/.test(line)) {
+        const bq = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) { bq.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        out.push('<blockquote>' + renderMarkdown(bq.join('\n')) + '</blockquote>');
+        continue;
+      }
+      if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+        const ordered = /^\s*\d+\./.test(line);
+        const items = [];
+        while (i < lines.length) {
+          const lm = lines[i].match(/^\s*([-*+]|\d+\.)\s+(.*)$/);
+          if (!lm || /^\s*\d+\./.test(lines[i]) !== ordered) break;
+          let item = lm[2];
+          i++;
+          while (i < lines.length && lines[i].trim() && !/^\s*([-*+]|\d+\.)\s+/.test(lines[i]) && !/^(#{1,6})\s+/.test(lines[i]) && !/^\s*>/.test(lines[i])) {
+            item += '<br>' + lines[i].trim();
+            i++;
+          }
+          const task = item.match(/^\[( |x|X)\]\s+(.*)$/);
+          if (task) item = '<input type=' + Q + 'checkbox' + Q + ' disabled' + (task[1].toLowerCase() === 'x' ? ' checked' : '') + '> ' + mdInline(task[2]);
+          else item = mdInline(item);
+          items.push('<li>' + item + '</li>');
+        }
+        out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>'));
+        continue;
+      }
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*(```|~~~)/.test(lines[i]) && !/^(#{1,6})\s+/.test(lines[i]) && !/^\s*>/.test(lines[i]) && !/^\s*([-*+]|\d+\.)\s+/.test(lines[i]) && !/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(lines[i])) {
+        para.push(lines[i]);
+        i++;
+      }
+      if (para.length) out.push('<p>' + para.map((part) => mdInline(part)).join('<br>') + '</p>');
+      else { out.push('<p>' + mdInline(line) + '</p>'); i++; }
+    }
+    return out.join('');
   }
 
   function resizeAgentInput() {
@@ -1522,7 +1635,7 @@
       updateAssistantText();
     };
     const updateAssistantText = () => {
-      if (answerText) assistantMsg.bubble.textContent = answerText;
+      if (answerText) assistantMsg.bubble.innerHTML = renderMarkdown(answerText);
       else if (toolText) assistantMsg.bubble.textContent = '正在调用工具：' + toolText + '…';
       else assistantMsg.bubble.textContent = '正在思考…';
       agentScrollToBottom();
@@ -1623,7 +1736,7 @@
       setAgentWindowStatus('未返回内容', true);
     } else {
       state.agentError = '';
-      assistantMsg.bubble.textContent = answerText;
+      assistantMsg.bubble.innerHTML = renderMarkdown(answerText);
       setAgentWindowStatus('已就绪');
     }
     state.agentRunning = false;

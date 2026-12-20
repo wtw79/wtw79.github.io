@@ -345,3 +345,29 @@ select#blockTypeSelect { height: 29px; border-radius: 7px; border: 1px solid #3b
 .agent-send-btn:hover { filter: brightness(1.08); }
 .agent-send-btn:active { transform: translateY(1px); }
 .agent-send-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ===== Agent 对话 Markdown 渲染 ===== */
+.agent-msg.assistant .agent-msg-bubble { white-space: normal; }
+.agent-msg-bubble > :first-child { margin-top: 0; }
+.agent-msg-bubble > :last-child { margin-bottom: 0; }
+.agent-msg-bubble p { margin: 0 0 8px; }
+.agent-msg-bubble h1, .agent-msg-bubble h2, .agent-msg-bubble h3, .agent-msg-bubble h4, .agent-msg-bubble h5, .agent-msg-bubble h6 { margin: 10px 0 6px; line-height: 1.4; font-weight: 800; color: #f4eee0; }
+.agent-msg-bubble h1 { font-size: 16px; }
+.agent-msg-bubble h2 { font-size: 15px; }
+.agent-msg-bubble h3 { font-size: 14px; }
+.agent-msg-bubble h4 { font-size: 13px; }
+.agent-msg-bubble h5, .agent-msg-bubble h6 { font-size: 12.5px; }
+.agent-msg-bubble ul, .agent-msg-bubble ol { margin: 5px 0 8px; padding-left: 20px; }
+.agent-msg-bubble li { margin: 2px 0; }
+.agent-msg-bubble code { font-family: Consolas, Monaco, 'Courier New', monospace; font-size: 11.5px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; color: #f0d9ad; }
+.agent-msg-bubble pre { margin: 7px 0 8px; padding: 9px 10px; border-radius: 8px; background: #11120e; border: 1px solid #35352e; overflow-x: auto; white-space: pre; }
+.agent-msg-bubble pre code { display: block; padding: 0; border: 0; background: transparent; color: #dcd6c7; white-space: pre; line-height: 1.55; }
+.agent-msg-bubble blockquote { margin: 6px 0 8px; padding: 3px 10px; border-left: 3px solid #9c7630; background: rgba(224,168,74,.06); color: #bdb5a4; }
+.agent-msg-bubble a { color: #8ab4ff; text-decoration: underline; word-break: break-all; }
+.agent-msg-bubble a:hover { color: #b7d0ff; }
+.agent-msg-bubble hr { border: 0; border-top: 1px solid #3c3d35; margin: 10px 0; }
+.agent-msg-bubble table { width: 100%; border-collapse: collapse; margin: 7px 0 9px; font-size: 11.5px; display: block; overflow-x: auto; }
+.agent-msg-bubble th, .agent-msg-bubble td { border: 1px solid #3c3d35; padding: 5px 7px; text-align: left; vertical-align: top; }
+.agent-msg-bubble th { background: #2c2d26; color: #f4eee0; font-weight: 700; }
+.agent-msg-bubble img { max-width: 100%; border-radius: 6px; }
+.agent-msg-bubble input[type='checkbox'] { accent-color: #c79435; margin-right: 4px; }
